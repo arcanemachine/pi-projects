@@ -7,6 +7,25 @@ published=()
 skipped=()
 failures=()
 
+if ! npm_user="$(npm whoami 2>&1)"; then
+  printf 'Not logged in to npm. Starting npm login...\n'
+  if [[ ! -t 0 ]]; then
+    printf 'npm login requires an interactive terminal.\n' >&2
+    exit 1
+  fi
+  if ! npm login; then
+    printf 'npm login failed. Aborting publication.\n' >&2
+    exit 1
+  fi
+  if ! npm_user="$(npm whoami 2>&1)"; then
+    error_summary="${npm_user//$'\n'/ }"
+    error_summary="${error_summary//$'\r'/ }"
+    printf 'npm login did not complete: %s\n' "$error_summary" >&2
+    exit 1
+  fi
+fi
+
+printf 'Logged in to npm as %s.\n\n' "$npm_user"
 printf 'Publishing unpublished npm package versions...\n\n'
 
 shopt -s nullglob
