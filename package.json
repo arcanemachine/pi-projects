@@ -24,6 +24,7 @@
       "./packages/pi-session-manager/src/index.ts",
       "./packages/pi-session-snapshot/src/index.ts",
       "./packages/pi-stash/src/index.ts",
+      "./packages/pi-token-speed/src/index.ts",
       "./packages/pi-tree-editor/src/index.ts",
       "./packages/pi-subagent/src/index.ts",
       "./packages/pi-supercompact/src/index.ts",

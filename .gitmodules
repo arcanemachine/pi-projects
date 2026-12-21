@@ -46,3 +46,7 @@
 [submodule "packages/pi-stash"]
 	path = packages/pi-stash
 	url = git@github.com:arcanemachine/pi-stash.git
+[submodule "packages/pi-token-speed"]
+	path = packages/pi-token-speed
+	url = git@github.com:arcanemachine/pi-token-speed.git
+	branch = main
