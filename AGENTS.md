@@ -109,11 +109,10 @@ pnpm run test
 
 ## Test-runner capture quirk
 
-Vitest invocations intermittently return completely empty captured output (no `Test Files` line, no `END`) despite exiting `0` with passing tests — a harness/pipe capture artifact, not a test failure. Run a single package's tests with file redirection and a sentinel so an empty capture is obvious, and kill the vitest process pattern with a bracketed class so `pkill` cannot match its own shell:
+Vitest invocations intermittently return completely empty captured output (no `Test Files` line, no `END`) despite exiting `0` with passing tests — a harness/pipe capture artifact, not a test failure. Run a single package's tests with file redirection and a sentinel so an empty capture is obvious:
 
 ```bash
-cd /workspace/projects/pi/packages/<pkg> && pkill -9 -f '[v]itest' || true; sleep 1
-echo BEFORE; node node_modules/vitest/vitest.mjs run --reporter=default > /tmp/v.log 2>&1; echo "rc=$?"; tail -6 /tmp/v.log
+cd /workspace/projects/pi/packages/<pkg> && echo BEFORE; node node_modules/vitest/vitest.mjs run --reporter=default > /tmp/v.log 2>&1; echo "rc=$?"; tail -6 /tmp/v.log
 ```
 
-Bare `pkill -9 -f vitest` can match the running shell itself; the `[v]itest` class avoids that. Run `pnpm --filter <package-name>` from the superproject root `/workspace/projects/pi`, not from inside the package.
+Do not clear vitest processes with `pkill -f` in the same shell invocation as the test command: the shell's own command line contains the test command (including `vitest`), so `pkill` can match and kill that shell before tests start. The bracketed `[v]itest` pattern only prevents `pkill` from matching its own command line, not the parent shell. If a stale process must be cleared, run that as a separate command using a known PID (`kill <pid>`). Run `pnpm --filter <package-name>` from the superproject root `/workspace/projects/pi`, not from inside the package.
