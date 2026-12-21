@@ -46,3 +46,7 @@
 [submodule "packages/pi-stash"]
 	path = packages/pi-stash
 	url = git@github.com:arcanemachine/pi-stash.git
+[submodule "packages/pi-speed"]
+	path = packages/pi-speed
+	url = git@github.com:arcanemachine/pi-speed.git
+	branch = main
