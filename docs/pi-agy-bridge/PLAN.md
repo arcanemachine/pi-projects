@@ -2,7 +2,7 @@
 
 ## Next action
 
-After the user has reloaded Pi, confirm `agy/gemini-4-neon` works from `packages/pi-agy-bridge` with no duplicate provider and no `newer-untested` warning. Then delete the old checkout `/workspace/projects/pi/_git/pi-agy-bridge` (the user approved this; sessions that have not reloaded still run from it).
+None for agents: the integration is finished, verified live from `packages/pi-agy-bridge` on `agy` 1.6.4, and the old `_git/pi-agy-bridge` checkout is deleted. What remains is under "User-owned".
 
 ## Current state
 
@@ -14,7 +14,6 @@ After the user has reloaded Pi, confirm `agy/gemini-4-neon` works from `packages
 
 - Package name: `@arcanemachine/pi-agy-bridge`.
 - Versions continue upstream's `0.5.x` numbering, with a `CHANGELOG.md` from the first fork release.
-- Remove `_git/pi-agy-bridge` once the submodule is verified.
 
 ## User-owned
 
