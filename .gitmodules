@@ -50,3 +50,6 @@
 	path = packages/pi-speed
 	url = git@github.com:arcanemachine/pi-speed.git
 	branch = main
+[submodule "packages/pi-agy-bridge"]
+	path = packages/pi-agy-bridge
+	url = git@github.com:arcanemachine/pi-agy-bridge.git
