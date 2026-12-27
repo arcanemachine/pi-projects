@@ -29,4 +29,6 @@ Next session: integrate `pi-agy-bridge` into `/workspace/projects/pi` as the `pa
 
 ## Open questions
 
-- What version/changelog convention should the fork use (continue upstream versioning vs. fork-specific version)?
+- What version/changelog convention should the fork use (continue upstream versioning vs. fork-specific version)? Pick continuing upstream `0.5.x` numbering unless the user wants a fork-specific release scheme.
+- Package name for this fork/npm publication: keep `@timmyjl12/pi-agy-bridge`, or rename to `@arcanemachine/pi-agy-bridge`. Pick `@arcanemachine/pi-agy-bridge` if publishing under the user's scope.
+- Remove `/workspace/projects/pi/_git/pi-agy-bridge` after moving the repository into `packages/pi-agy-bridge`? Pick removing the stale duplicate once the submodule is verified.
