@@ -38,7 +38,7 @@
     "build": "pnpm -r run build",
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
-    "format": "prettier --write \"packages/*/src/**/*.ts\" \"packages/*/*.md\""
+    "format": "prettier --write \"packages/*/src/**/*.ts\" \"packages/*/*.md\" \"!packages/pi-agy-bridge/**\""
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.10.0",
