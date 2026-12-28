@@ -8,7 +8,7 @@ Try `/handoff` on a real, long session. Everything so far ran on short practice 
 - the new session is back on the inter-agent bus under the same name
 - nothing important was lost, and the exchange stays at about two round trips
 
-`practorium-leader` has offered to go first, at a quiet point and with the user's yes.
+The user has told `practorium-leader` about it, and it was running on 2026-12-28. Get the result from the user or from that session.
 
 ## Status
 
