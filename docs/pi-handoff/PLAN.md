@@ -2,13 +2,14 @@
 
 ## Next
 
-Try `/handoff` on a real, long session. Everything so far ran on short practice sessions. Check that:
+Keep using it on real, long sessions, and fix only what gets in the way. The first real handoff (`practorium-leader`, 2026-12-28) worked: one request, one reply, finish, and the bus name carried over. The old session corrected the new one on two points.
 
-- the old session's first answer reuses the prompt cache: `details.usage` of the `handoff` result shows mostly `cacheRead`
-- the new session is back on the inter-agent bus under the same name
-- nothing important was lost, and the exchange stays at about two round trips
+Still to check:
 
-The user has told `practorium-leader` about it, and it was running on 2026-12-28. Get the result from the user or from that session.
+- the old session's first answer reuses the prompt cache in a long session: `details.usage` of the `handoff` result shows mostly `cacheRead`
+- whether anything important was missed, which only shows up later
+
+Seen once, harmless: the inter-agent "Connected to inter-agent message bus" line reached the new session a second time, as a user message during onboarding.
 
 ## Status
 
