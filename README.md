@@ -25,6 +25,7 @@ Packages which should be stable enough for use by others:
 - [pi-read](https://github.com/arcanemachine/pi-read) - A tweaked Pi Read tool with configurable line/byte limits.
 - [pi-retry](https://github.com/arcanemachine/pi-retry) - Retry stopped, stalled, or slow responses.
 - [pi-role](https://github.com/arcanemachine/pi-role) - Create and use custom roles for your Pi sessions (e.g. architect, worker, etc.).
+- [pi-handoff](https://github.com/arcanemachine/pi-handoff) - Replace a session with a fresh one that does a handoff from the old one.
 - [pi-session-snapshot](https://github.com/arcanemachine/pi-session-snapshot) - Save the current conversation as a snapshot to be reused across sessions.
 - [pi-speed](https://github.com/arcanemachine/pi-speed) - Show estimated generation speed and time to first token in Pi's status bar.
 - [pi-stash](https://github.com/arcanemachine/pi-stash) - Stash and restore one ephemeral Pi prompt with a keyboard shortcut.

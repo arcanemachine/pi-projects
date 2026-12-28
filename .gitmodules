@@ -53,3 +53,7 @@
 [submodule "packages/pi-agy-bridge"]
 	path = packages/pi-agy-bridge
 	url = git@github.com:arcanemachine/pi-agy-bridge.git
+[submodule "packages/pi-handoff"]
+	path = packages/pi-handoff
+	url = git@github.com:arcanemachine/pi-handoff.git
+	branch = main

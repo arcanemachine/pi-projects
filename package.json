@@ -31,7 +31,8 @@
       "./packages/pi-supercompact/src/index.ts",
       "./packages/pi-web-search/index.ts",
       "./packages/pi-workflow/src/index.ts",
-      "./packages/pi-model-switcher/src/index.ts"
+      "./packages/pi-model-switcher/src/index.ts",
+      "./packages/pi-handoff/src/index.ts"
     ]
   },
   "scripts": {
