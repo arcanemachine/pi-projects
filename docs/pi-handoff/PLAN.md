@@ -4,7 +4,7 @@
 
 Keep using it on real, long sessions, and fix only what gets in the way. The first real handoff (`practorium-leader`, 2026-12-28) worked: one request, one reply, finish, and the bus name carried over. The old session corrected the new one on two points.
 
-Still to check, on real handoffs with `0.3.0`:
+Still to check, on real handoffs with `0.4.0`:
 
 - whether anything important was missed, which only shows up later
 - whether "Not confirmed" comes up, and is right when it does
@@ -13,7 +13,7 @@ Seen once, harmless: the inter-agent "Connected to inter-agent message bus" line
 
 ## Status
 
-`0.3.0` is released: the old session is questioned through a copy, the read-back gets a verdict, prompts and steps show as single lines, and `/handoff back` and `/handoff next` go between the sessions. Usage is in the package `README.md`.
+`0.4.0` is released: the old session is questioned through a copy, the read-back gets a verdict, prompts and steps show as single lines, `/handoff back` and `/handoff next` go between the sessions, and `/handoff` completes its arguments. Usage is in the package `README.md`.
 
 ## Decisions in force
 
