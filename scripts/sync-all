@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Push every package, publish new versions to npm, then push this repo. Run by the user:
+#   scripts/sync-all [--dry-run] [package]...   (default: all packages)
+# Commits, version bumps and tags must exist already. Finished steps are skipped, so it is safe to rerun.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+dry=""
+[ "${1:-}" = --dry-run ] && { dry=1; shift; }
+if [ $# -gt 0 ]; then
+  packages=("$@")
+else
+  packages=(packages/*/package.json)
+  packages=("${packages[@]%/package.json}")
+fi
+packages=("${packages[@]#packages/}")
+packages=("${packages[@]%/}")
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+die() { echo "Stopped: $*" >&2; exit 1; }
+field() { node -p 'const v = require(process.argv[1])[process.argv[2]]; v === undefined ? "" : v' "$PWD/$1/package.json" "$2"; }
+
+# Run a step for several packages at once. Shows the output of those that fail, then stops.
+parallel() { # limit, function, packages...
+  local limit=$1 step=$2 package failed=""
+  shift 2
+  for package in "$@"; do
+    while [ "$(jobs -rp | wc -l)" -ge "$limit" ]; do wait -n || true; done
+    (
+      "$step" "$package" >"$work/$package.$step.log" 2>&1
+      touch "$work/$package.$step.ok"
+    ) &
+  done
+  wait
+  for package in "$@"; do
+    [ -e "$work/$package.$step.ok" ] && continue
+    failed=1
+    echo "✗ $package"
+    tail -30 "$work/$package.$step.log" | sed 's/^/    /'
+  done
+  [ -z "$failed" ] || die "$step failed; fix the above and run this again"
+}
+
+# A repo must be on main and clean, and have everything GitHub has.
+check_repo() {
+  git -C "$1" fetch -q origin main || die "could not fetch from GitHub"
+  [ "$(git -C "$1" branch --show-current)" = main ] || die "not on main"
+  [ "$(git -C "$1" rev-list --count HEAD..origin/main)" = 0 ] || die "behind GitHub; pull first"
+}
+
+# Records what is left to do as files: <package>.push lists the refs, <package>.publish the version.
+check() {
+  local repo=packages/$1 version tag name status refs=()
+  [ -f "$repo/package.json" ] || die "no such package"
+  check_repo "$repo"
+  [ -z "$(git -C "$repo" status --porcelain)" ] || die "uncommitted changes"
+  name="$(field "$repo" name)"
+  version="$(field "$repo" version)"
+  tag="v$version"
+
+  if [ "$(field "$repo" private)" != true ]; then
+    status="$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$name/$version")" || die "could not reach npm"
+    case "$status" in
+      200) ;;
+      404)
+        [ "$(git -C "$repo" rev-parse -q --verify "$tag^{commit}")" = "$(git -C "$repo" rev-parse HEAD)" ] ||
+          die "$version is not on npm, but $tag is not on the latest commit"
+        echo "$name $version" >"$work/$1.publish"
+        ;;
+      *) die "npm answered $status" ;;
+    esac
+  fi
+
+  [ "$(git -C "$repo" rev-list --count origin/main..HEAD)" = 0 ] || refs+=(main)
+  if git -C "$repo" rev-parse -q --verify "refs/tags/$tag" >/dev/null &&
+    [ -z "$(git -C "$repo" ls-remote origin "refs/tags/$tag")" ]; then
+    refs+=("$tag")
+  fi
+  [ ${#refs[@]} -eq 0 ] || echo "${refs[*]}" >"$work/$1.push"
+}
+
+test_and_build() { (cd "packages/$1" && npm run --if-present prepublishOnly); }
+
+push() {
+  local refs
+  read -ra refs <"$work/$1.push"
+  git -C "packages/$1" push origin "${refs[@]}"
+}
+
+echo "==> Checking ${#packages[@]} package(s)"
+parallel 8 check "${packages[@]}"
+(check_repo .) || die "fix the main repo first"
+
+to_push=()
+to_publish=()
+for package in "${packages[@]}"; do
+  if [ -e "$work/$package.push" ]; then
+    to_push+=("$package")
+    echo "  push     $package: $(<"$work/$package.push")"
+  fi
+  if [ -e "$work/$package.publish" ]; then
+    to_publish+=("$package")
+    echo "  publish  $(<"$work/$package.publish")"
+  fi
+  [ "$(git rev-parse "HEAD:packages/$package")" = "$(git -C "packages/$package" rev-parse HEAD)" ] ||
+    echo "  note     $package: this repo still points to another commit"
+done
+root_ahead="$(git rev-list --count origin/main..HEAD)"
+[ "$root_ahead" = 0 ] || echo "  push     this repo: $root_ahead commit(s)"
+
+if [ ${#to_push[@]} -eq 0 ] && [ ${#to_publish[@]} -eq 0 ] && [ "$root_ahead" = 0 ]; then
+  echo "Everything is up to date."
+  exit
+fi
+[ -z "$dry" ] || { echo "Dry run: nothing pushed or published."; exit; }
+
+if [ ${#to_publish[@]} -gt 0 ]; then
+  echo "==> Testing and building ${#to_publish[@]} package(s)"
+  parallel 4 test_and_build "${to_publish[@]}"
+  npm whoami >/dev/null 2>&1 || npm login
+fi
+
+if [ ${#to_push[@]} -gt 0 ]; then
+  echo "==> Pushing ${#to_push[@]} package(s)"
+  parallel 8 push "${to_push[@]}"
+fi
+
+if [ ${#to_publish[@]} -gt 0 ]; then
+  echo "==> Publishing ${#to_publish[@]} package(s)"
+  [ ${#to_publish[@]} -eq 1 ] ||
+    echo "    On npm's page, tick the box that skips the key for the next 5 minutes. It covers the rest."
+  for package in "${to_publish[@]}"; do
+    # Already tested and built above, so only the upload is left.
+    (cd "packages/$package" && npm publish --access public --ignore-scripts) ||
+      die "$package was not published; run this again to continue"
+  done
+fi
+
+if [ "$root_ahead" != 0 ]; then
+  echo "==> Pushing this repo"
+  git push --recurse-submodules=check origin main
+fi
+echo "Done: ${#to_push[@]} pushed, ${#to_publish[@]} published."
