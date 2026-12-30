@@ -5,8 +5,34 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+usage() {
+  cat <<'EOF'
+Push and publish everything that is ready. Finished steps are skipped.
+
+Usage: scripts/sync-all [options] [package]...
+
+  scripts/sync-all              all packages
+  scripts/sync-all pi-retry     only this package
+  scripts/sync-all --dry-run    only show what it would do
+
+Options:
+  --dry-run   push and publish nothing
+  -h, --help  show this help
+
+Packages: the folder names in packages/
+The parent repo is always pushed too.
+Commits, version bumps and tags must exist already.
+EOF
+}
+case "${1:-}" in
+  -h | --help) usage; exit ;;
+esac
+
 dry=""
 [ "${1:-}" = --dry-run ] && { dry=1; shift; }
+case "${1:-}" in
+  -*) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+esac
 if [ $# -gt 0 ]; then
   packages=("$@")
 else
