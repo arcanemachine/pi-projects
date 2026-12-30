@@ -14,6 +14,7 @@
   ],
   "pi": {
     "extensions": [
+      "./packages/pi-advice/src/index.ts",
       "./packages/pi-agy-bridge/src/index.ts",
       "./packages/pi-bg-task/src/index.ts",
       "./packages/pi-context-available/src/index.ts",
@@ -27,6 +28,7 @@
       "./packages/pi-stash/src/index.ts",
       "./packages/pi-tree-editor/src/index.ts",
       "./packages/pi-subagent/src/index.ts",
+      "./packages/pi-supercompact/src/index.ts",
       "./packages/pi-web-search/index.ts",
       "./packages/pi-workflow/src/index.ts",
       "./packages/pi-model-switcher/src/index.ts",

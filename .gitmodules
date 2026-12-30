@@ -19,12 +19,18 @@
 [submodule "packages/pi-session-snapshot"]
 	path = packages/pi-session-snapshot
 	url = git@github.com:arcanemachine/pi-session-snapshot.git
+[submodule "packages/pi-supercompact"]
+	path = packages/pi-supercompact
+	url = git@github.com:arcanemachine/pi-supercompact.git
 [submodule "packages/pi-workflow"]
 	path = packages/pi-workflow
 	url = git@github.com:arcanemachine/pi-workflow.git
 [submodule "packages/pi-session-manager"]
 	path = packages/pi-session-manager
 	url = git@github.com:arcanemachine/pi-session-manager.git
+[submodule "packages/pi-advice"]
+	path = packages/pi-advice
+	url = git@github.com:arcanemachine/pi-advice.git
 [submodule "packages/pi-bg-task"]
 	path = packages/pi-bg-task
 	url = git@github.com:arcanemachine/pi-bg-task.git

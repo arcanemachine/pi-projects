@@ -16,6 +16,7 @@ Packages live in `packages/` and are independently usable and versioned.
 
 Packages which should be stable enough for use by others:
 
+- [pi-advice](https://github.com/arcanemachine/pi-advice) - Get a single reconsideration prompt from a more powerful model, then continue working. (Good for giving a quick boost to weaker models.)
 - [pi-agy-bridge](https://github.com/arcanemachine/pi-agy-bridge) - Pi provider for Google Antigravity (`agy`) models over the official ACP server.
 - [pi-bg-task](https://github.com/arcanemachine/pi-bg-task) - Run long-lived shell commands in the background from Pi and inspect or stop them later.
 - [pi-compact-tools](https://github.com/arcanemachine/pi-compact-tools) - Shorten long tool calls in Pi's collapsed view (`Ctrl+O` shows the rest).
@@ -30,6 +31,7 @@ Packages which should be stable enough for use by others:
 - [pi-speed](https://github.com/arcanemachine/pi-speed) - Show estimated generation speed and time to first token in Pi's status bar.
 - [pi-stash](https://github.com/arcanemachine/pi-stash) - Stash and restore one ephemeral Pi prompt with a keyboard shortcut.
 - [pi-subagent](https://github.com/arcanemachine/pi-subagent) - Yet another subagent extension.
+- [pi-supercompact](https://github.com/arcanemachine/pi-supercompact) - Improved compaction system. Intended to make your agent forget less after compaction.
 - [pi-tree-editor](https://github.com/arcanemachine/pi-tree-editor) - Add, modify, and remove items in the /tree conversation history.
 - [pi-web-search](https://github.com/arcanemachine/pi-web-search) - Yet another web search extension. Supports DuckDuckGo (no config required), Exa, and Brave (API keys; free tiers available).
 - [pi-workflow](https://github.com/arcanemachine/pi-workflow) Create custom workflows for getting stuff done in different projects. (Basically just skills that define how to proceed with a given task or set of tasks, which may be scoped to specific projects.)
