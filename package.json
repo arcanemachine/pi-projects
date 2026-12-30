@@ -33,6 +33,9 @@
       "./packages/pi-model-switcher/src/index.ts",
       "./packages/pi-handoff/src/index.ts",
       "./packages/pi-compact-tools/src/index.ts"
+    ],
+    "skills": [
+      "./packages/pi-notify-marker/skills"
     ]
   },
   "scripts": {
