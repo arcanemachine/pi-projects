@@ -1,0 +1,382 @@
+#!/usr/bin/env node
+// Run a real Pi in tmux against a fake model. For agents; see usage below.
+import { execFileSync, spawn } from "node:child_process";
+import * as fs from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const usage = `live-pi: run a real Pi in tmux against a fake model
+
+Usage:
+  live-pi start [--handler <file.mjs>] [--settings <json>] [ext...] [-- <pi args>]
+  live-pi open <window> [-- <pi args>]
+  live-pi type [--window <name>] <text>
+  live-pi key [--window <name>] <tmux key>...
+  live-pi wait [--window <name>] <regex> [seconds]
+  live-pi screen [--window <name>] [--ansi]
+  live-pi requests
+  live-pi stop
+
+Commands:
+  start     Start a private Pi and print its folder. Only the given extensions
+            (folders or files) are loaded, also in Pi processes it starts.
+            --settings is merged into its settings.json.
+  open      Start another Pi in a new window, in the same folder and environment.
+  type      Paste the text and press Enter. Pasting opens no completion menu.
+  key       Press keys, such as C-o, Escape, Tab or Enter.
+  wait      Wait until the screen matches (default 15 seconds). It also matches
+            text that was already there, so wait for something new.
+  screen    Print the screen as it is. --ansi keeps the colors.
+  requests  List the model requests, each with its JSON file.
+  stop      End everything and delete the folder. Always do this.
+
+Environment:
+  LIVE_PI_DIR  The folder printed by start. Every other command needs it.
+
+Handler:
+  The model answers "OK". For other answers, export a default function
+  (request, index) => reply. The index starts at 1, and the reply can have
+  { text, toolCalls: [{ name, arguments }], delayMs, status }.
+  Sub-agents and titles are requests too: choose by the request, not the index,
+  when there can be several.
+
+Example:
+  export LIVE_PI_DIR=$(scripts/live-pi start packages/pi-retry)
+  scripts/live-pi wait '\\(auto\\)'
+  scripts/live-pi type 'hello'
+  scripts/live-pi wait OK
+  scripts/live-pi screen
+  scripts/live-pi stop
+`;
+
+const self = fileURLToPath(import.meta.url);
+const [command, ...rest] = process.argv.slice(2);
+
+function die(message) {
+  console.error(`live-pi: ${message}`);
+  process.exit(1);
+}
+
+/**
+ * Take the named options out of args; what follows "--" is for Pi.
+ * With literal, other words may start with dashes.
+ */
+function parse(
+  args,
+  { values = [], flags = [], max = Infinity, literal } = {},
+) {
+  const split = literal ? -1 : args.indexOf("--");
+  const own = split < 0 ? args : args.slice(0, split);
+  const result = { piArgs: split < 0 ? [] : args.slice(split + 1), words: [] };
+  for (let i = 0; i < own.length; i++) {
+    const name = own[i].startsWith("--") ? own[i].slice(2) : undefined;
+    if (name && values.includes(name)) {
+      result[name] = own[++i] ?? die(`--${name} needs a value`);
+    } else if (name && flags.includes(name)) {
+      result[name] = true;
+    } else if (name && !literal) {
+      die(`unknown option --${name}; see -h`);
+    } else {
+      result.words.push(own[i]);
+    }
+  }
+  if (result.words.length > max) die(`too many arguments; see -h`);
+  return result;
+}
+
+function currentDir() {
+  const dir = process.env.LIVE_PI_DIR;
+  if (!dir) die("set LIVE_PI_DIR to the folder printed by start");
+  if (!fs.existsSync(join(dir, "server.pid"))) die(`nothing runs in ${dir}`);
+  return dir;
+}
+
+function tmux(dir, args, options = {}) {
+  return execFileSync(
+    "tmux",
+    ["-S", join(dir, "tmux.sock"), "-f", "/dev/null", ...args],
+    { encoding: "utf8", stdio: ["pipe", "pipe", "inherit"], ...options },
+  );
+}
+
+const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+
+function openWindow(dir, name, piArgs) {
+  const pi = ["pi", "--model", "fake/fake", ...piArgs].map(quote).join(" ");
+  // env.sh starts from an empty environment, whichever process opens the window.
+  const run = `exec ${quote(join(dir, "env.sh"))} ${pi}`;
+  const window = ["-d", "-n", name, "-c", join(dir, "work")];
+  if (name !== "main") {
+    tmux(dir, ["new-window", ...window, "-t", "live:", run]);
+    return;
+  }
+  tmux(dir, [
+    ...["new-session", ...window, "-s", "live", "-x", "120", "-y", "50", run],
+    // Keep the screen when Pi exits. tmux's own "Pane is dead" line would push
+    // the reason off it.
+    ...[";", "set-option", "-wg", "remain-on-exit", "on"],
+    ...[";", "set-option", "-wg", "remain-on-exit-format", ""],
+  ]);
+}
+
+const screen = (dir, window, ...options) =>
+  tmux(dir, ["capture-pane", "-p", ...options, "-t", `live:=${window}`]);
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+async function serve(dir, handlerPath) {
+  const handler = handlerPath
+    ? (await import(pathToFileURL(handlerPath).href)).default
+    : () => ({});
+  if (typeof handler !== "function") {
+    throw new Error("the handler file must export a default function");
+  }
+  let count = 0;
+  const server = createServer(async (request, response) => {
+    let raw = "";
+    for await (const chunk of request) raw += chunk;
+    const index = ++count;
+    const file = join(
+      dir,
+      "requests",
+      `${String(index).padStart(3, "0")}.json`,
+    );
+    fs.writeFileSync(file, raw);
+    let reply;
+    try {
+      reply = (await handler(JSON.parse(raw), index)) ?? {};
+    } catch (error) {
+      reply = { status: 400, text: `handler failed: ${error.message}` };
+    }
+    await sleep(reply.delayMs ?? 0);
+    if (reply.status && reply.status !== 200) {
+      response.writeHead(reply.status, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({ error: { message: reply.text ?? "fake error" } }),
+      );
+      return;
+    }
+    const calls = (reply.toolCalls ?? []).map((call, position) => ({
+      index: position,
+      id: `call_${index}_${position}`,
+      type: "function",
+      function: {
+        name: call.name,
+        arguments: JSON.stringify(call.arguments ?? {}),
+      },
+    }));
+    const content = reply.text ?? (calls.length ? undefined : "OK");
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    const send = (delta, finish_reason = null) =>
+      response.write(
+        `data: ${JSON.stringify({
+          id: `fake-${index}`,
+          object: "chat.completion.chunk",
+          created: 1,
+          model: "fake",
+          choices: [{ index: 0, delta, finish_reason }],
+        })}\n\n`,
+      );
+    send({ role: "assistant", ...(content && { content }) });
+    if (calls.length) send({ tool_calls: calls });
+    send({}, calls.length ? "tool_calls" : "stop");
+    response.end("data: [DONE]\n\n");
+  });
+  server.listen(0, "127.0.0.1", () =>
+    fs.writeFileSync(join(dir, "port"), String(server.address().port)),
+  );
+}
+
+async function start() {
+  const options = parse(rest, { values: ["handler", "settings"] });
+  const extensions = options.words.map((path) =>
+    fs.existsSync(path) ? resolve(path) : die(`no such extension: ${path}`),
+  );
+  const handler = options.handler && resolve(options.handler);
+  if (handler && !fs.existsSync(handler)) die(`no such handler: ${handler}`);
+  const extra = JSON.parse(options.settings ?? "{}");
+  const pi = execFileSync("sh", ["-c", "command -v pi"], {
+    encoding: "utf8",
+  }).trim();
+
+  const dir = fs.mkdtempSync(join(tmpdir(), "live-pi-"));
+  try {
+    await launch(dir, {
+      pi,
+      extensions,
+      handler,
+      extra,
+      piArgs: options.piArgs,
+    });
+  } catch (error) {
+    stop(dir);
+    throw error;
+  }
+  console.log(dir);
+}
+
+async function launch(dir, { pi, extensions, handler, extra, piArgs }) {
+  for (const name of ["agent", "work", "requests", "bin"])
+    fs.mkdirSync(join(dir, name));
+
+  const log = fs.openSync(join(dir, "server.log"), "w");
+  const server = spawn(
+    process.execPath,
+    [self, "serve", dir, ...(handler ? [handler] : [])],
+    { detached: true, stdio: ["ignore", log, log] },
+  );
+  server.unref();
+  fs.writeFileSync(join(dir, "server.pid"), String(server.pid));
+  for (let i = 0; i < 100 && !fs.existsSync(join(dir, "port")); i++)
+    await sleep(50);
+  if (!fs.existsSync(join(dir, "port"))) {
+    console.error(fs.readFileSync(join(dir, "server.log"), "utf8"));
+    throw new Error("the fake model did not start; the reason is above");
+  }
+  const port = fs.readFileSync(join(dir, "port"), "utf8");
+
+  const isFolder = (path) => fs.statSync(path).isDirectory();
+  const write = (name, value) =>
+    fs.writeFileSync(join(dir, "agent", name), JSON.stringify(value, null, 2));
+  write("settings.json", {
+    packages: extensions.filter(isFolder),
+    extensions: extensions.filter((path) => !isFolder(path)),
+    ...extra,
+  });
+  write("models.json", {
+    providers: {
+      fake: {
+        baseUrl: `http://127.0.0.1:${port}/v1`,
+        api: "openai-completions",
+        apiKey: "x",
+        models: [
+          { id: "fake", name: "fake", contextWindow: 200000, maxTokens: 1000 },
+        ],
+      },
+    },
+  });
+  // Extensions such as pi-subagent start "pi" themselves. The asdf shim for node
+  // needs the real HOME, so the real node comes first.
+  fs.symlinkSync(fs.realpathSync(pi), join(dir, "bin", "pi"));
+  fs.writeFileSync(
+    join(dir, "env.sh"),
+    `#!/bin/sh
+exec env -i HOME=${quote(dir)} PI_CODING_AGENT_DIR=${quote(join(dir, "agent"))} \\
+  PATH=${quote([join(dir, "bin"), dirname(process.execPath), "/usr/local/bin", "/usr/bin", "/bin"].join(":"))} \\
+  TERM=xterm-256color COLORTERM=truecolor LANG=C.UTF-8 PI_OFFLINE=1 "$@"
+`,
+    { mode: 0o755 },
+  );
+  openWindow(dir, "main", piArgs);
+}
+
+function stop(dir) {
+  try {
+    tmux(dir, ["kill-server"], { stdio: "ignore" });
+  } catch {}
+  try {
+    process.kill(Number(fs.readFileSync(join(dir, "server.pid"), "utf8")));
+  } catch {}
+  if (basename(dir).startsWith("live-pi-")) {
+    fs.rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 200,
+    });
+  }
+}
+
+const commands = {
+  start,
+  serve: () => serve(...rest),
+  open() {
+    const {
+      words: [name],
+      piArgs,
+    } = parse(rest, { max: 1 });
+    if (!name || name === "main") die("open needs a new window name");
+    openWindow(currentDir(), name, piArgs);
+  },
+  type() {
+    const { words, window = "main" } = parse(rest, {
+      values: ["window"],
+      literal: true,
+    });
+    if (words.length !== 1) die("type needs one quoted text");
+    const dir = currentDir();
+    const buffer = `live-${process.pid}`;
+    const target = `live:=${window}`;
+    tmux(dir, ["load-buffer", "-b", buffer, "-"], { input: words[0] });
+    tmux(dir, ["paste-buffer", "-p", "-d", "-b", buffer, "-t", target]);
+    tmux(dir, ["send-keys", "-t", target, "Enter"]);
+  },
+  key() {
+    const { words, window = "main" } = parse(rest, { values: ["window"] });
+    if (!words.length) die("key needs at least one key");
+    tmux(currentDir(), ["send-keys", "-t", `live:=${window}`, ...words]);
+  },
+  async wait() {
+    const {
+      words: [pattern, seconds = "15"],
+      window = "main",
+    } = parse(rest, { values: ["window"], max: 2 });
+    if (!pattern) die("wait needs a regular expression");
+    const timeout = Number(seconds) * 1000;
+    if (!(timeout >= 0)) die(`not a number of seconds: ${seconds}`);
+    const dir = currentDir();
+    const regex = new RegExp(pattern);
+    const deadline = Date.now() + timeout;
+    // -J joins wrapped lines, so that the pattern can span them.
+    while (!regex.test(screen(dir, window, "-J"))) {
+      if (Date.now() > deadline) {
+        console.error(screen(dir, window));
+        die(
+          `no match for /${pattern}/ within ${seconds} seconds; the screen is above`,
+        );
+      }
+      await sleep(100);
+    }
+  },
+  screen() {
+    const { ansi, window = "main" } = parse(rest, {
+      values: ["window"],
+      flags: ["ansi"],
+      max: 0,
+    });
+    process.stdout.write(screen(currentDir(), window, ...(ansi ? ["-e"] : [])));
+  },
+  requests() {
+    const folder = join(currentDir(), "requests");
+    for (const name of fs.readdirSync(folder).sort()) {
+      const { messages = [], tools = [] } = JSON.parse(
+        fs.readFileSync(join(folder, name), "utf8"),
+      );
+      const last = messages.at(-1) ?? {};
+      const text =
+        typeof last.content === "string"
+          ? last.content
+          : (last.content ?? []).map((part) => part.text ?? "").join("");
+      console.log(
+        `${join(folder, name)}  ${messages.length} messages, ${tools.length} tools, last ${last.role}: ${JSON.stringify(text.slice(0, 60))}`,
+      );
+    }
+  },
+  stop: () => stop(currentDir()),
+};
+
+if (command === "-h" || command === "--help") {
+  process.stdout.write(usage);
+} else if (Object.hasOwn(commands, command ?? "")) {
+  try {
+    await commands[command]();
+  } catch (error) {
+    // tmux has explained itself on stderr already.
+    die(error.message.split("\n")[0]);
+  }
+} else {
+  process.stderr.write(usage);
+  process.exit(2);
+}
