@@ -18,6 +18,7 @@ Packages which should be stable enough for use by others:
 
 - [pi-agy-bridge](https://github.com/arcanemachine/pi-agy-bridge) - Pi provider for Google Antigravity (`agy`) models over the official ACP server.
 - [pi-bg-task](https://github.com/arcanemachine/pi-bg-task) - Run long-lived shell commands in the background from Pi and inspect or stop them later.
+- [pi-compact-tools](https://github.com/arcanemachine/pi-compact-tools) - Shorten long tool calls in Pi's collapsed view (`Ctrl+O` shows the rest).
 - [pi-context-available](https://github.com/arcanemachine/pi-context-available) - Show the agent its current context usage, capacity, and percentage.
 - [pi-model-switcher](https://github.com/arcanemachine/pi-model-switcher) - Allow agents to autonomously switch from one LLM model to another.
 - [pi-notify-marker](https://github.com/arcanemachine/pi-notify-marker) - When Pi is done working ("settled"), create a file. Used to provide notifications via a file-watcher script when running Pi in a container.

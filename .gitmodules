@@ -51,3 +51,6 @@
 	path = packages/pi-handoff
 	url = git@github.com:arcanemachine/pi-handoff.git
 	branch = main
+[submodule "packages/pi-compact-tools"]
+	path = packages/pi-compact-tools
+	url = git@github.com:arcanemachine/pi-compact-tools.git
