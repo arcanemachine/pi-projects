@@ -1,6 +1,10 @@
 # Context alarm
 
-Status: interface agreed with the user, including the names of the setting and the flag. Still to come: build, review by `neon`, release.
+Status: released locally as `pi-context-available` 0.2.0, reviewed by `neon`. Tried in a real Pi with a fake model only.
+
+- The alarm message is added at `turn_end`, so it needs no queue and starts no turn.
+- Whether the agent was told is read from the conversation, so it follows `/tree`, a resume and a compaction.
+- Accepted: if the level is crossed in the very step that applies a section compaction, one unneeded line can appear.
 
 ## Purpose
 
