@@ -1,23 +1,6 @@
 # Next
 
-## 1. First: side conversations miss the prompt cache on Claude Bridge
-
-Fix this before any more work on sections. It used up the user's 5-hour quota.
-
-- In the user's long session on Opus, each call of the last two sections (2026-12-31, 08:02 and 09:35) read only 14,440 tokens
-  from cache and wrote the whole conversation again: 2 calls of ~290k, then 4 of ~400k, about 1.6M tokens within a minute.
-  The agent's own replies kept hitting the cache.
-- The two sections before that, at 06:36 and 07:35, read nearly everything from cache.
-- Cause unknown. The same 14,440 every time suggests that only the start (system prompt and tools) matched. To check first: which
-  version was loaded when it began, and whether the copied state in `src/claude-bridge.ts` still fits after a section
-  has been applied, since the bridge then rebuilds its session.
-- The short test sessions did not show it. The scripts printed the agent's cache use, not that of the side conversations: they
-  have to print both, and include a second section in the same session.
-- Consider a guard: if the first call misses the cache on a large conversation, stop and say so instead of making more calls.
-- Until then, on Claude Bridge: no `/supercompact section`. The check of a full supercompaction uses the same side
-  conversations, so it is probably affected too; `checkSummary: false` avoids it.
-
-## 2. Agents compact sections by themselves
+## Agents compact sections by themselves
 
 The last part of this file. The plan is reviewed but not agreed; the points to work in are at its end.
 
@@ -806,4 +789,19 @@ Status: plan, in review.
 - Find the list's tool result by its call ID when applying, and keep that edit out of the marker, so that undo leaves it alone.
 - Guard the widget with `ctx.hasUI`.
 - Several requests at once with one session ID are safe on the providers read, except Claude Bridge, where each needs its own.
-  Several parts at once also multiply the cost of a cache miss, so part 1 comes first.
+
+# Fix: side conversations missed the prompt cache
+
+Status: released in pi-supercompact 0.15.1.
+
+- In the user's long session, six calls sent the whole conversation again, the last four ~400k tokens each. That used up the
+  5-hour quota.
+- Cause: side conversations were built from the session, which does not show what other extensions change. `pi-retry` had
+  started a turn with an empty message that it keeps from the model, so from there on the history differed. A system prompt that
+  an extension forces had the same effect.
+- Now they continue from the last request as it was sent (`src/last-request.ts`). After `/reload`, `/tree`, a compaction or an
+  edit there is none, and the session is used, without empty messages. Another extension's changes can then still cause a miss.
+- Checked on Claude Bridge with Haiku: an empty message as from `pi-retry`, a forced prompt, `/reload`, a second section, and a
+  section picked during a run. Every call read nearly everything from cache; the old version did not.
+- No stop at runtime after an expensive miss: the user does not want safeguards in every use. `AGENTS.md` of the package asks
+  for a look at the cost in real runs.
