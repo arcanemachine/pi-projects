@@ -11,6 +11,24 @@ them. In this order:
    line tells the agent whether it may compact: at the start if it may, after each change, and again after a full compaction.
 3. `pi-context-available`: the alarm, see `docs/pi-context-available/PLAN.md`, plus a flag that turns it on.
 
+# The agent's own plan for the next compaction
+
+Status: agreed with the user, not built. To do: build, real runs, review by `neon`, release.
+
+After a compaction, an agent knows only from the summary whether and when to compact again. The user does not want this in
+`AGENTS.md`: it belongs to one session. The context alarm stays separate: it goes by size, this is the agent's own plan.
+
+- Both tools, `supercompact` and `supercompact_section`, get an optional `compactNext`: "When to compact again, if at all". The
+  extension gives it back word for word after the compaction, so no summary can lose it. Left out, nothing is shown.
+- Sections: the note after a compaction that the agent started also says what it achieved: "Context went from about 250k to 80k
+  tokens. Your plan for the next compaction: …". Without a known size, that sentence is left out.
+- The note must also come when the sections are applied in the middle of a run. So far there is none in that case. It then does
+  not say to go on, since the agent is working anyway.
+- It is one new message at the end of the conversation, sent together with the edits, so it costs no extra cache miss.
+- Full supercompaction: the plan stands next to the next action, also after a restart. No sizes, since Pi does not know the new
+  one yet.
+- Nothing changes for compactions that the user starts from the list, or for `force`.
+
 # Section compaction
 
 ## Purpose
