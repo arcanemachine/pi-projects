@@ -1,16 +1,15 @@
 # Next
 
-1. `/supercompact section --agent`: the last part of this file.
-2. A checker for full supercompaction, as its own release after that. It is a one-shot today: the agent writes the summary in
-   the session, and nothing checks it. The user wants the same back and forth as for sections. Direction so far, with its
-   own plan and review still to come:
-   - The agent still writes the summary in the session. A side conversation then checks it against the full conversation
-     before it is applied, reusing the exchange in `src/section-summary.ts`, with at most three checks.
-   - The checker's prompt needs its own points: the summary must carry the work on, with the recorded continuation and one
-     next action.
-   - A setting chooses between checked and one-shot, as the user suggested. Proposed default: checked.
-   - It stays in the foreground, so the user waits longer. To settle: whether automatic supercompaction, which can run close
-     to the context limit, also gets the check, and what happens when the two do not agree with nobody there to ask.
+A checker for full supercompaction, as its own release. It is a one-shot today: the agent writes the summary in
+the session, and nothing checks it. The user wants the same back and forth as for sections. Direction so far, with its
+own plan and review still to come:
+- The agent still writes the summary in the session. A side conversation then checks it against the full conversation
+  before it is applied, reusing the exchange in `src/section-summary.ts`, with at most three checks.
+- The checker's prompt needs its own points: the summary must carry the work on, with the recorded continuation and one
+  next action.
+- A setting chooses between checked and one-shot, as the user suggested. Proposed default: checked.
+- It stays in the foreground, so the user waits longer. To settle: whether automatic supercompaction, which can run close
+  to the context limit, also gets the check, and what happens when the two do not agree with nobody there to ask.
 
 # Section compaction
 
@@ -392,7 +391,7 @@ This reverses "the user confirms every summary" from the part above.
 
 # Follow-up: the agent picks the section
 
-Status: agreed, being built.
+Status: released in pi-supercompact 0.13.0.
 
 ## Purpose
 
@@ -480,3 +479,15 @@ README: "Only you can start it: agents have no tool for it" and the list of regi
   while needed and gone afterwards; autocomplete; the hint; `reviewSections`.
 - `scripts/live-pi`: the whole flow with a fake model, once picking directly and once asking first.
 - Real runs on DeepSeek Flash and Claude Bridge: does the agent pick a sensible section, and ask when the hint is unclear?
+
+## Outcome
+
+- The request to the agent differs from the text above: it names the user's standing rules among the things to leave alone,
+  and asks for the topic instead of the number, since only the agent sees the list. `instructions` is only for what the user
+  asked for: a list that Sonnet wrote itself may have cost its summary a detail (one run).
+- `section --agent` while an earlier section waits for review says so, instead of opening that one.
+- Eight real runs on DeepSeek Flash and on Claude Bridge with Sonnet, in a short conversation. With an unclear hint, both asked
+  first. Without a hint, three of four picks were the finished bug fix. DeepSeek once took the turn with the user's standing
+  rule, which also held a large log; its summary kept the rule. The words about standing rules were added after that run and
+  have not been tried on a real model.
+- Not run on Opus, an OpenAI provider, or a long conversation.
