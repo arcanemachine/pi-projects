@@ -2,16 +2,7 @@
 
 ## 1. A checker for full supercompaction
 
-Its own release. It is a one-shot today: the agent writes the summary in
-the session, and nothing checks it. The user wants the same back and forth as for sections. Direction so far, with its
-own plan and review still to come:
-- The agent still writes the summary in the session. A side conversation then checks it against the full conversation
-  before it is applied, reusing the exchange in `src/section-summary.ts`, with at most three checks.
-- The checker's prompt needs its own points: the summary must carry the work on, with the recorded continuation and one
-  next action.
-- A setting chooses between checked and one-shot, as the user suggested. Proposed default: checked.
-- It stays in the foreground, so the user waits longer. To settle: whether automatic supercompaction, which can run close
-  to the context limit, also gets the check, and what happens when the two do not agree with nobody there to ask.
+The last part of this file.
 
 ## 2. Agents compact sections by themselves
 
@@ -513,3 +504,99 @@ README: "Only you can start it: agents have no tool for it" and the list of regi
   rule, which also held a large log; its summary kept the rule. The words about standing rules were added after that run and
   have not been tried on a real model.
 - Not run on Opus, an OpenAI provider, or a long conversation.
+
+# Follow-up: check the summary of a full supercompaction
+
+Status: plan, in review.
+
+## Purpose
+
+A full supercompaction is a one-shot: the agent writes the summary in the session, and nothing checks it, although it
+replaces nearly the whole conversation. The user, about the exchange between writer and checker: "I feel like that's a good
+general strategy", and "should we maybe make it configurable in terms of one-shot versus checked?"
+
+It stays in the foreground, as agreed before: its next action would go stale in the background.
+
+## Changes (`packages/pi-supercompact`)
+
+### `src/index.ts`
+
+- New phase `checking`, between `summary-ready` and `compacting`. It applies to `run`, `force`, agent requests and the
+  automatic triggers alike.
+- The agent writes the summary in the session, as now. Then the exchange runs in side conversations, like for sections:
+  - The checker gets the conversation without the summary request and the reply to it, plus the check prompt with the summary.
+  - The writer gets the conversation with both, so it goes on from its own summary. It is asked only when the checker objects.
+- At most three rounds. Then the latest version is used, also without agreement: there may be nobody to ask, and it is no
+  worse than today's one-shot. A warning says that the checker still had points.
+- The check never costs the user the compaction. If a side conversation fails, is cut off or does not fit in the context,
+  the latest usable version is used, with a warning. So the automatic trigger at 90% needs no rule of its own.
+- A new version must have a `Next action` section, or it counts as an unusable reply. Continue or stop stays as recorded.
+- A widget above the input, as for sections: `⠹ Supercompacting: checking the summary (round 1 of up to 3)… (/supercompact
+  abort to cancel)`.
+- During the check the session is idle, so these can happen:
+  - A turn starts (the user writes, or a background task reports): the check stops, since the summary is out of date. When
+    that turn has settled, the summary is written again, with the recorded continuation, and checked.
+  - `/tree`, a new session, shutdown or `/supercompact abort`: the check and the supercompaction end. After shutdown,
+    nothing touches `ctx` or `pi` any more.
+  - `/compact`: the check stops, and the existing path for "compaction already completed" takes over.
+- When the summary was changed, the original reply no longer equals the final summary. Two places compare them, and both
+  must know the original too: `removeWorkflowMessages`, or else the uncorrected version stays in the agent's context after
+  the compaction, and the display, which would show it again. The original goes into the `details` of the compaction and
+  of the restored context message, so that it also works after a restart.
+- `openSideConversations` takes the messages to send, and the usage kind (`supercompact-check` here).
+- Setting `checkSummary`, `true` by default, read and validated like `reviewSections`. `false` is today's one-shot.
+  Sections are always checked. Settings that cannot be used leave it on.
+
+### `src/section-summary.ts`
+
+- The loop of `summarizeSection` becomes a shared function that takes the first draft, the two threads, the check prompt and
+  the parser. Rounds, revision and recheck prompts are shared.
+
+### `src/summary-check.ts` (new)
+
+The check prompt:
+
+> Another agent wrote a handoff that replaces this conversation. Check it. Agents often get handoffs wrong, and the agent that
+> continues sees only the handoff and the latest messages.
+>
+> (the rule about text-only replies, as for sections)
+>
+> Recorded continuation: … / Authorized next action: …
+>
+> (the summary)
+>
+> First go through the conversation and list what the agent that continues needs: the objective, each constraint, prohibition
+> and decision still in force, open work, blockers, changed files, and exact values that the open work needs. Mark each one as
+> right, wrong or missing. Then mark each claim in the handoff that the conversation does not show.
+>
+> Then give your points, if any. Report only:
+> - what is wrong, or stated as verified but was not;
+> - what is missing and the open work needs;
+> - a next action that is not authorized, not the next one, or does not fit the recorded continuation;
+> - what must go, because it is out of date or serves no later work.
+>
+> (proof for each point, and the verdict line, as for sections)
+
+### Tests, README, changelog; release 0.14.0
+
+## Left out
+
+- Asking the user when the two do not agree: automatic runs may have nobody there. `reviewSections` stays for sections only.
+- Asking the writer again in the session: each round would add messages to the conversation, and the check needs no trace there.
+- Leaving out the check for `force` or the automatic triggers: one rule is easier to know than three, and the setting exists.
+- Adding the checker's open points to the summary: the next agent could take a mistaken point for a fact.
+
+## Checks
+
+- Tests for: agreed at once; changed after a point; never agreed; a failed, cut-off and unusable side reply; a new version
+  without a next action; the setting off, invalid and absent; a turn, `/tree`, `/compact`, abort and shutdown during the
+  check; continue and stop afterwards; the original reply gone from context and display, also after a restart; the
+  checker not seeing the summary request.
+- `scripts/live-pi` with a fake model: the widget, a corrected summary, typing during the check.
+- Real runs on DeepSeek Flash and Claude Bridge, with `run` and `force`: time and tokens that the check adds, cache use, and
+  whether the checker finds planted errors.
+
+## Unsure
+
+- Whether a session that is idle but still in a supercompaction can be compacted by Pi itself during the check.
+- Whether writing the summary again after a turn is right, or whether the recorded continuation is out of date by then too.
