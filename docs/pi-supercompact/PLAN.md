@@ -27,6 +27,9 @@ the whole thing. Why can't it super compact part of it?" So `agent-driven-allow`
 - Several sections in one go, which the user wants because one after the other takes too long. Each gets its own writer and
   checker, all at the same time, and the summaries are applied together, so the conversation after them misses the cache only
   once. `section --agent` can then pick several too. To settle: what happens to the others when one fails or needs a review.
+- Cost: everything after a section misses the cache once. In the first long run, a section near the start of the conversation
+  caused 184k tokens to be read again. So one after the other means the latest section first, and the request to the agent
+  should say that a late section is cheaper than an early one.
 - Proposed limits: not the latest messages, no tiny sections, and the user always sees the result.
 - Undo: the agent advised a simple one before this step. The user has put it off so far, so ask.
 
