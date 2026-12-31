@@ -13,7 +13,7 @@ them. In this order:
 
 # The agent's own plan for the next compaction
 
-Status: built (0.19.0, not released yet). Still to come: review by `neon`, and a check of the summaries from its first real use.
+Status: released locally as `pi-supercompact` 0.19.0, reviewed by `neon`.
 
 After a compaction, an agent knew only from the summary whether and when to compact again. The user does not want this in
 `AGENTS.md`: it belongs to one session. The context alarm stays separate: it goes by size, this is the agent's own plan.
