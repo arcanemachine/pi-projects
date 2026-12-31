@@ -144,3 +144,55 @@ It cannot replay `context_edit` entries, so saving fails when one lies in the re
 
 Released in pi-supercompact 0.9.0 and pi-tree-editor 0.1.11. A system prompt that another extension puts in place is
 copied from the last request, so that such sessions reach the cache too.
+
+# Picking in either direction
+
+## Purpose
+
+The user found the picker confusing: only their own messages are listed, and nothing says that a pick includes the
+replies, so picking one message twice looks like picking nothing. They also want to pick from bottom to top, with the
+wording following: "compact this message and everything after it", "compact to this message and everything before it".
+
+## Changes: pi-supercompact
+
+### `src/section-picker.ts`
+
+- The first Enter marks a message. The cursor then moves up or down from it, and the section is everything between the
+  two, with the replies to the lower one. A second Enter confirms. Escape goes back to the first step.
+- After the mark, each row's count is the size of the section if the cursor stopped there, above and below the mark.
+- The marked row keeps a `•` where the cursor row has `>`.
+- The title says what Enter does. In the first step: `Compact a section: pick its first or last message`. After that, the
+  first line that applies:
+
+| Selection                             | Title                                                 |
+| ------------------------------------- | ----------------------------------------------------- |
+| Only the marked message               | `Compact this message and its replies`                |
+| From the first listed row to the last | `Compact the whole conversation`                      |
+| Mark above, cursor on the last row    | `Compact the marked message and everything after it`  |
+| Mark below, cursor on the first row   | `Compact the marked message and everything before it` |
+| Anything else                         | `Compact these 3 messages and their replies`          |
+
+- The first and the last title mention replies only when there are some. With agent messages listed, each message counts
+  by itself.
+- The confirmation quotes a single message once, as `"…" and its replies`. Otherwise `From:` and `To:` stay.
+
+### `src/section.ts`
+
+- The note above a summary says where the originals are, as supercompact's own message does: which entry IDs, in the file
+  at `$PI_SESSION_FILE`, to search only when a detail is missing, and never to read whole. Only when the session is saved.
+- The marker leaves out `to` when one message was picked, and the chat line then shows it once.
+
+README, CHANGELOG, tests, and release 0.10.0.
+
+## Left out
+
+- Separate commands or keys for "everything before" and "everything after": Home and End do that after the mark.
+- An undo command, as before.
+
+## Checks
+
+- Unit tests: both directions, with the same result for the same two messages; counts on both sides; every title; an agent
+  message as the mark while the others are hidden; padding as before; the note with and without a session file.
+- `scripts/live-pi`: both directions on screen, and the request after applying.
+- One real run on DeepSeek Flash: ask for a detail that the summary leaves out, and see whether the agent finds it in the
+  session file without reading it whole.
