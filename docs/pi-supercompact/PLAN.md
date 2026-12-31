@@ -161,20 +161,10 @@ wording following: "compact this message and everything after it", "compact to t
   two, with the replies to the lower one. A second Enter confirms. Escape goes back to the first step.
 - After the mark, each row's count is the size of the section if the cursor stopped there, above and below the mark.
 - The marked row keeps a `•` where the cursor row has `>`.
-- The title says what Enter does. In the first step: `Compact a section: pick its first or last message`. After that, the
-  first line that applies:
-
-| Selection                             | Title                                                 |
-| ------------------------------------- | ----------------------------------------------------- |
-| Only the marked message               | `Compact this message and its replies`                |
-| From the first listed row to the last | `Compact the whole conversation`                      |
-| Mark above, cursor on the last row    | `Compact the marked message and everything after it`  |
-| Mark below, cursor on the first row   | `Compact the marked message and everything before it` |
-| Anything else                         | `Compact these 3 messages and their replies`          |
-
-- The first and the last title mention replies only when there are some. With agent messages listed, each message counts
-  by itself.
-- The confirmation quotes a single message once, as `"…" and its replies`. Otherwise `From:` and `To:` stay.
+- The title starts as `Compact a section: pick one end`. After the mark it counts what is selected: `Compact 1 message +
+  agent responses`, `Compact 3 messages + agent responses`, or `Compact all messages`. Responses are mentioned when the
+  section covers messages that are not listed. The user found longer wording too much.
+- The confirmation repeats that line as a question, quotes one message or both ends, and shows the size before and after.
 
 ### `src/section.ts`
 
@@ -196,3 +186,7 @@ README, CHANGELOG, tests, and release 0.10.0.
 - `scripts/live-pi`: both directions on screen, and the request after applying.
 - One real run on DeepSeek Flash: ask for a detail that the summary leaves out, and see whether the agent finds it in the
   session file without reading it whole.
+
+## Status
+
+Released in pi-supercompact 0.10.0.
