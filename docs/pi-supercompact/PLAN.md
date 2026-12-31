@@ -20,8 +20,9 @@ the whole thing. Why can't it super compact part of it?" So `agent-driven-allow`
 `/supercompact section --agent`.
 
 - Today a section starts only when the agent's turn has ended, is applied only while it is idle, and starts no turn. An agent
-  on a long job would get no space back until it stops, and nothing would tell it to go on. To settle: compact during the
-  run, or resume the agent afterwards. An agent that keeps working after its pick has not been tested.
+  on a long job would get no space back until it stops, and nothing would tell it to go on. Decided by the
+  user: the agent goes on by itself once the section is applied, without a nudge, also after `section --agent`. To settle:
+  compact during the run or resume the agent afterwards, and how it says that it has nothing left to do. An agent that keeps working after its pick has not been tested.
 - The agent needs the numbered list without the command.
 - Several sections in one go, which the user wants because one after the other takes too long. Each gets its own writer and
   checker, all at the same time, and the summaries are applied together, so the conversation after them misses the cache only
