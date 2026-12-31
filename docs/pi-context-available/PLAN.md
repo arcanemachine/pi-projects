@@ -26,7 +26,7 @@ Automatic supercompaction does not cover this: it goes by percentage, and is off
 - While the agent works, it gets the message before its next step. When idle, the message waits for the user's next one and does
   not start a turn.
 - The agent and the user see the same line: "Context is at 304k tokens, past the alarm at 300k. Finish the current step, then
-  compact if you may, or suggest it to the user."
+  consider compacting or notifying the user."
 
 ## To keep in mind
 
