@@ -1,3 +1,16 @@
+# Next
+
+1. `/supercompact section --agent`: the last part of this file.
+2. A checker for full supercompaction, as its own release after that. It is a one-shot today: the agent writes the summary in
+   the session, and nothing checks it. The user wants the same back and forth as for sections. Direction so far, with its
+   own plan and review still to come:
+   - The agent still writes the summary in the session. A side conversation then checks it against the full conversation
+     before it is applied, reusing the exchange in `src/section-summary.ts`, with at most three checks.
+   - The checker's prompt needs its own points: the summary must carry the work on, with the recorded continuation and one
+     next action.
+   - It stays in the foreground, so the user waits longer. To settle: whether automatic supercompaction, which can run close
+     to the context limit, also gets the check, and what happens when the two do not agree with nobody there to ask.
+
 # Section compaction
 
 ## Purpose
@@ -375,3 +388,94 @@ This reverses "the user confirms every summary" from the part above.
   every change of its state, starts that.
 - Real runs on DeepSeek Flash and on Claude Bridge with Sonnet: the section waited for a turn that ran meanwhile, applied
   itself, and three recall questions were answered. Not run on Opus or an OpenAI provider.
+
+# Follow-up: the agent picks the section
+
+Status: agreed, being built.
+
+## Purpose
+
+`/supercompact section --agent [hint]`: the user starts it, and the agent picks the section. In the user's words:
+
+- "The agent doesn't have to rush to do it. The agent's in control."
+- "Maybe it could be kind of like a tool call where it's like the user said this, if you know what to compact, then do it.
+  Otherwise, ask the user."
+- "Sure optional hint."
+
+Running the command is the permission: no picker or confirmation follows, unless `reviewSections` is on or the forks do not
+agree. The agent can never compact a section without that command.
+
+## Changes (`packages/pi-supercompact`)
+
+### `src/index.ts`
+
+- The section job gets two earlier states, so that abort, shutdown and the rest handle them in one place:
+  - `picking`: the agent has the request. It has no pick yet. Widget, without a spinner, since it can wait for the user:
+    `The agent is picking a section (/supercompact abort to cancel)`.
+  - `queued`: the agent picked, and its turn has not ended.
+- `section --agent [hint]` needs what `section` needs: the terminal interface, a model, an idle session, no section job in
+  any state, no supercompaction. Also at least one user message to list, and the new tool being available
+  (`unavailableToolsMessage`). It reads the rows, starts the job in `picking`, and sends the request below as a hidden custom
+  message that starts a turn.
+- `picking` and `queued` end with `/supercompact abort`, `session_compact`, `session_tree`, `session_start` and
+  `session_shutdown`: the listed messages may be gone. There is no limit on turns; the widget shows that it is still open.
+- While a job is `picking` or `queued`, `/supercompact section`, with or without `--agent`, only says so and how to cancel.
+- New tool `supercompact_section`, registered once like the other two. Description: "Compact the part of the conversation
+  you picked. Works only after the user runs /supercompact section --agent." Parameters: `from` and `to` (numbers from the
+  list, both included, in either order) and optional `instructions` for the summary. Outside `picking` it fails with the
+  reason. A number that is not in the list fails and names the valid range; the job stays in `picking`.
+- The tool only records the pick (`queued`). The forks start at the next `agent_settled`, deferred like applying: during the
+  turn, the conversation ends in a tool call without its result, which the forks could not send. From there on it is an
+  ordinary section job. If a full supercompaction is active then, it waits for that like a `waiting` job does.
+- The section covers what the list showed when the command ran. Messages exchanged about the choice are never part of it.
+  When the last listed message is picked, `messageAfter` comes from the conversation as it is when the forks start, so the
+  prompts do not say that the section ends where the conversation ends.
+- Tool result: `Compacting <description>: "…" to "…". It runs in the background after this turn; do not wait for it.` One
+  quote when one message is picked.
+- The request leaves the agent's context through `removeWorkflowMessages`, by ID: it is kept through `picking` and until the
+  turn that made the pick settles, then dropped. After a restart there is no job, so it is dropped too.
+- Autocomplete: `section --agent [hint]`, "Let the agent pick the part to compact". Usage text too.
+
+### `src/section-agent.ts` (new)
+
+The request, with one numbered line per user message:
+
+> The user ran `/supercompact section --agent`. Pick one part of this conversation to compact: forks of you replace it with a
+> checked summary, and the rest stays word for word.
+>
+> Hint from the user: …
+>
+> - Pick something finished, bulky and unlikely to be needed in detail, not open work or what comes next.
+> - Clear choice: call `supercompact_section`, and tell the user in one line what and why. Unclear: ask the user first.
+> - Nothing worth compacting, or the user drops it: say so, and don't call it.
+>
+> Each number is a user message plus all agent responses up to the next one. Sizes are estimates.
+>
+> 1  ~2k  Prepare the release, never edit…
+> 2  ~21k  cart.test.mjs is failing…
+
+Message texts are cut at 80 characters.
+
+### Tests, README, changelog; release 0.13.0
+
+README: "Only you can start it: agents have no tool for it" and the list of registered tools change. It also says that
+`agent-driven-allow` covers only full supercompaction.
+
+## Left out
+
+- The list opening with the agent's choice selected, as first proposed: the user wants the agent to do it.
+- A made-up tool call that carries the guidance: the agent would see the same, but some providers may not accept a message
+  that the model never wrote. A tool call without arguments that returns the guidance: an extra round trip.
+- Agent messages in the list: it would grow by hundreds of lines. One very long agent run therefore cannot be split.
+- Letting the agent quote messages instead of numbering them: quotes can be inexact or ambiguous, and it would not see sizes.
+- Extending the `supercompact` tool: its arguments and permission rules are about the whole conversation.
+- `agent-driven-allow` covering sections, sections without the command, and an undo command: a later step.
+
+## Checks
+
+- Tests for: every way out of `picking` and `queued`; the tool outside `picking`, twice, with numbers out of range and
+  reversed; the last message picked, with `messageAfter`; a question to the user in between; the forks starting only after
+  the turn settles; a full supercompaction in between; no user messages; the tool switched off; the request in context
+  while needed and gone afterwards; autocomplete; the hint; `reviewSections`.
+- `scripts/live-pi`: the whole flow with a fake model, once picking directly and once asking first.
+- Real runs on DeepSeek Flash and Claude Bridge: does the agent pick a sensible section, and ask when the hint is unclear?
