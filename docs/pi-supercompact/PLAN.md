@@ -653,15 +653,21 @@ Status: plan, in review.
     its result.
   - A `waiting` job is applied there: the handler returns the edits and the marker, after the entries already proposed. That
     goes for sections the user picked, too. The checks stay: no supercompaction, all entries still replaceable.
+- It applies only when the turn had tool results, since then the run surely goes on. After the last turn of a run, the job is
+  applied at `agent_settled`, as now, so that the agent can be told to go on.
+- It comes before the check for automatic supercompaction, which is left out for that turn: its context size is the old one.
+  The next turn decides with the new size.
 - An idle session is still applied to at once through `navigateTree`, as now.
 - `prepareSectionEdits` is split: one function builds the list of edits and the marker, for both ways.
 - Nothing is proposed after an aborted or failed turn. The job then waits for the next `agent_settled`, as now.
 
 ### Going on after `section --agent`
 
-- The agent picked, went on or stopped. If it is still running when the summary is applied, nothing more is needed.
+- If the agent is still running when the summary is applied, nothing more is needed.
 - If the session was idle, a hidden message starts a turn after applying: "The section you picked is compacted. Go on with
-  authorized, unfinished work. If there is none, say so in one line." It leaves the context when that turn has ended.
+  authorized, unfinished work. If there is none, say so in one line." It stays in
+  the context until `agent_settled`, since dropping it during the run would miss the cache and make Claude Bridge start over.
+  Abort, `/tree`, a compaction and the end of the session drop it too.
 - Not after a section the user picked in the list, and not when the summary is dropped, or the user had to review it.
 - The tool result says: "It runs in the background and is applied by itself. Go on with your work meanwhile; do not wait for it."
 
@@ -686,7 +692,8 @@ Status: plan, in review.
 
 ## Checks
 
-- Tests for: start and apply at `turn_end`, with other extensions' entries kept; an aborted turn; a section of the user during a
+- Tests for: start and apply at `turn_end`, with other extensions' entries kept; the last turn of a run; an aborted turn;
+  automatic supercompaction due on the same turn; a section of the user during a
   run; going on when idle, not when running, dropped, reviewed or picked by the user; the message gone afterwards; undo of
   one, two and a nested section, after a full compaction, with nothing to undo, while busy; what the model gets being
   identical to before.
@@ -694,8 +701,9 @@ Status: plan, in review.
 - Real runs on DeepSeek Flash and Claude Bridge: an agent that keeps working after its pick, one that stops and goes on by
   itself, and undo followed by a question about a detail that the summary left out.
 
-## Unsure
+## Settled by reading the source
 
-- Whether Claude Bridge copes with a history that changes in the middle of a run. It rebuilds its session when it changes between
-  turns.
-- Whether the marker row shows up right away when it comes from `turn_end`.
+- Claude Bridge compares the history before it delivers tool results. When it has changed, it starts a new query from the
+  edited history and goes on. A real run still has to show it.
+- Pi draws a custom entry from `turn_end` right away.
+- `event.context.canContinue` is also true when only an extension's message is pending, so it does not show that the run goes on.
