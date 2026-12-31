@@ -1,8 +1,25 @@
 # Next
 
-## Agents compact sections by themselves
+## 1. First: side conversations miss the prompt cache on Claude Bridge
 
-The last part of this file.
+Fix this before any more work on sections. It used up the user's 5-hour quota.
+
+- In the user's long session on Opus, each call of the last two sections (2026-12-31, 08:02 and 09:35) read only 14,440 tokens
+  from cache and wrote the whole conversation again: 2 calls of ~290k, then 4 of ~400k, about 1.6M tokens within a minute.
+  The agent's own replies kept hitting the cache.
+- The two sections before that, at 06:36 and 07:35, read nearly everything from cache.
+- Cause unknown. The same 14,440 every time suggests that only the start (system prompt and tools) matched. To check first: which
+  version was loaded when it began, and whether the copied state in `src/claude-bridge.ts` still fits after a section
+  has been applied, since the bridge then rebuilds its session.
+- The short test sessions did not show it. The scripts printed the agent's cache use, not that of the side conversations: they
+  have to print both, and include a second section in the same session.
+- Consider a guard: if the first call misses the cache on a large conversation, stop and say so instead of making more calls.
+- Until then, on Claude Bridge: no `/supercompact section`. The check of a full supercompaction uses the same side
+  conversations, so it is probably affected too; `checkSummary: false` avoids it.
+
+## 2. Agents compact sections by themselves
+
+The last part of this file. The plan is reviewed but not agreed; the points to work in are at its end.
 
 # Section compaction
 
@@ -775,3 +792,18 @@ Status: plan, in review.
 - Whether several requests at once with one session ID are fine on all providers. Codex was read before: it opens a second
   connection when the first is busy.
 - Whether "Needs the user's permission" in the description keeps agents from trying it without one.
+
+## Review, not worked in yet
+
+- `reviewSections`: a job from an agent acting by itself has no command context, so confirming it later must use the
+  context of the command that the user runs. Without a terminal interface, review can never happen: refuse or skip it there.
+- Send the message to go on at most once per job. Otherwise a turn that fails or is aborted brings it back again and again.
+- The confirmation for "allowed" must share the lock, abort and revocation of `supercompact`, refuse without a UI (also for the
+  list), and check permission and list again after the answer.
+- Drop the list on `session_start` and `session_shutdown` too. Refuse during a supercompaction, without a model, with an empty
+  `sections`, and with an empty list. One failing part must not end the others.
+- The denied error names `/supercompact section --agent`, not `run`.
+- Find the list's tool result by its call ID when applying, and keep that edit out of the marker, so that undo leaves it alone.
+- Guard the widget with `ctx.hasUI`.
+- Several requests at once with one session ID are safe on the providers read, except Claude Bridge, where each needs its own.
+  Several parts at once also multiply the cost of a cache miss, so part 1 comes first.
