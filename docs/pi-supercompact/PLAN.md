@@ -13,21 +13,22 @@ them. In this order:
 
 # The agent's own plan for the next compaction
 
-Status: agreed with the user, not built. To do: build, real runs, review by `neon`, release.
+Status: built (0.19.0, not released yet). Still to come: review by `neon`, and a check of the summaries from its first real use.
 
-After a compaction, an agent knows only from the summary whether and when to compact again. The user does not want this in
+After a compaction, an agent knew only from the summary whether and when to compact again. The user does not want this in
 `AGENTS.md`: it belongs to one session. The context alarm stays separate: it goes by size, this is the agent's own plan.
 
-- Both tools, `supercompact` and `supercompact_section`, get an optional `compactNext`: "When to compact again, if at all". The
-  extension gives it back word for word after the compaction, so no summary can lose it. Left out, nothing is shown.
-- Sections: the note after a compaction that the agent started also says what it achieved: "Context went from about 250k to 80k
-  tokens. Your plan for the next compaction: …". Without a known size, that sentence is left out.
-- The note must also come when the sections are applied in the middle of a run. So far there is none in that case. It then does
-  not say to go on, since the agent is working anyway.
-- It is one new message at the end of the conversation, sent together with the edits, so it costs no extra cache miss.
-- Full supercompaction: the plan stands next to the next action, also after a restart. No sizes, since Pi does not know the new
-  one yet.
-- Nothing changes for compactions that the user starts from the list, or for `force`.
+- Both tools, `supercompact` and `supercompact_section`, take `compactNext`: when to compact next, or that the agent knows of no
+  signal. Required, since an optional field is the one that gets forgotten. JSON Schema cannot say "required with `sections`", so
+  the code checks that.
+- The extension gives it back word for word after the compaction, so no summary can lose it.
+- At the next compaction, the agent is reminded of its last plan: in the list, and in the request of `/supercompact run`. Worded as
+  a reminder, not an instruction. It is read from the agent's own tool calls on the branch, so nothing is stored.
+- `/supercompact force` does not ask the agent, so the last plan is carried over.
+- After sections, the note also says what was achieved: "Context went from about 250k to 80k tokens." Without a known size, that
+  sentence is left out. The note now also comes in the middle of a run, without telling the agent to go on.
+- Full supercompaction: no sizes, since Pi does not know the new one yet.
+- Nothing changes for compactions that the user starts from the list.
 
 # Section compaction
 
