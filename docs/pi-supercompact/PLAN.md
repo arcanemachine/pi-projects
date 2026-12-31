@@ -1,8 +1,15 @@
 # Next
 
-## Agents compact sections by themselves
+Groundwork that lets an agent, or a sub-agent, look after its own context. The user wants small tools that work alone and combine
+through flags: no extension knows about another, everything is off by default, and there are no rules for agents about when to use
+them. In this order:
 
-See the follow-up with that name below. The review's points are worked in.
+1. `pi-subagent`: show the context size ("150k tokens of context") when a sub-agent finishes and in its progress reports. Pass extra
+   Pi flags, set per agent type. Sub-agents already load the user's extensions, with `context_available_show` and both
+   `supercompact` tools, but have no permission to compact.
+2. `pi-supercompact`: a flag that gives the agent that permission for one Pi process, like `--supercompact-auto` for the automatic
+   one.
+3. `pi-context-available`: the alarm, see `docs/pi-context-available/PLAN.md`, plus a flag that turns it on.
 
 # Section compaction
 
@@ -704,7 +711,7 @@ Status: released in pi-supercompact 0.15.0.
 
 # Follow-up: agents compact sections by themselves, several at once
 
-Status: being built. Second version, after the review.
+Status: released in pi-supercompact 0.16.0.
 
 ## Purpose
 
@@ -772,6 +779,17 @@ Status: being built. Second version, after the review.
 - `scripts/live-pi`: an agent that compacts two parts by itself in the middle of a run, and one that has stopped.
 - Real runs on DeepSeek Flash and Claude Bridge with Haiku: a long job with several finished parts and the permission; what they
   pick, wall clock time, whether they go on, and what every call cost.
+
+## Outcome
+
+- Real runs on DeepSeek Flash and Claude Bridge with Haiku, six in all: the agents picked finished parts themselves, went on without
+  a nudge, did the job, and still knew the details from the summaries. The side conversations read nearly everything from cache.
+  Two parts at once were applied after 16 seconds.
+- Found there and fixed: on Claude, everything after the sections was sent again twice. Hidden messages that leave the context
+  later change the history a second time. So the message to go on stays, and the request of the command is shortened in the same
+  step that applies the sections.
+- Agents fill in `instructions` with what they want kept, although it is meant for the user's wishes. Harmless.
+- Not run on Opus or in a long conversation yet.
 
 # Fix: side conversations missed the prompt cache
 

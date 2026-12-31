@@ -14,6 +14,7 @@ Automatic supercompaction does not cover this: it goes by percentage, and is off
 - `/context alarm on`: turns it on, with the level last set in the session, else the default.
 - `/context alarm off`: turns it off and keeps the level.
 - With autocomplete.
+- A flag that turns it on for one Pi process, so that sub-agents can have it.
 - Settings under `pi-context-available`: the level (300k by default) and on or off (off by default). The user wants no entry in their
   own settings. The commands do not write settings; they last for the session, also after `/reload`.
 
