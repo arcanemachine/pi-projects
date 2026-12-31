@@ -23,7 +23,10 @@ the whole thing. Why can't it super compact part of it?" So `agent-driven-allow`
   on a long job would get no space back until it stops, and nothing would tell it to go on. To settle: compact during the
   run, or resume the agent afterwards. An agent that keeps working after its pick has not been tested.
 - The agent needs the numbered list without the command.
-- Proposed limits: not the latest messages, no tiny sections, one at a time, and the user always sees the result.
+- Several sections in one go, which the user wants because one after the other takes too long. Each gets its own writer and
+  checker, all at the same time, and the summaries are applied together, so the conversation after them misses the cache only
+  once. `section --agent` can then pick several too. To settle: what happens to the others when one fails or needs a review.
+- Proposed limits: not the latest messages, no tiny sections, and the user always sees the result.
 - Undo: the agent advised a simple one before this step. The user has put it off so far, so ask.
 
 # Section compaction
