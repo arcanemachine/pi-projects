@@ -16,6 +16,9 @@ Workspace facts for the `pi-projects` superproject at `/workspace/projects/pi`.
 - **Lasting row in the chat, for the user only:** `pi.appendEntry` with `pi.registerEntryRenderer`. The model never gets it.
 - **For the agent:** `pi.sendMessage`. The model always gets it. `display` only decides whether the chat shows it too, and `/tree` lists it either way.
 - **Ongoing state:** `ctx.ui.setStatus` (footer) or `ctx.ui.setWidget` (above the input).
+  - A footer status ends with an emoji and a space, which set it apart from the next one: `Handoff: Taking over... 🤝 `. Each extension has its own emoji. Leave out commands that the user knows anyway.
+
+What the user reads starts with a capital letter, also after a label (`Handoff: Taking over...`), except for names and commands. Something in progress that ends by itself has trailing dots (`...`).
 
 Details, such as when a message is delivered and whether it starts a turn: `docs/extensions.md` in the installed Pi package.
 
