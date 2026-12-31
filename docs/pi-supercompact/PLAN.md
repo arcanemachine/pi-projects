@@ -2,7 +2,7 @@
 
 ## Agents compact sections by themselves
 
-The last part of this file. The plan is reviewed but not agreed; the points to work in are at its end.
+See the follow-up with that name below. The review's points are worked in.
 
 # Section compaction
 
@@ -704,12 +704,12 @@ Status: released in pi-supercompact 0.15.0.
 
 # Follow-up: agents compact sections by themselves, several at once
 
-Status: plan, in review.
+Status: being built. Second version, after the review.
 
 ## Purpose
 
 - The user: "agent-driven allow means agent can run its own show. … if it can super compact the whole thing. Why can't it super
-  compact part of it?" So the permission for full supercompaction covers sections too.
+  compact part of it?" With that permission, the agent chooses between a full supercompaction and sections.
 - Several sections in one go: "It's just time consuming to do it multiple times. It's a parallelism wall clock time issue."
 - A list that is of use on a long job. In the user's own session, one message covered 151k tokens and three releases.
 
@@ -718,77 +718,60 @@ Status: plan, in review.
 ### The tool `supercompact_section`
 
 - One optional parameter, `sections`: a list of `{ from, to, instructions? }`. Without it, the tool returns the numbered list
-  with the same guidance as the request of `section --agent`. With it, it compacts those parts.
-- Description: "Compact finished parts of this conversation. Call it without arguments for the numbered list to pick from. Needs
-  the user's permission or /supercompact section --agent."
-- Who may use it: anyone after `section --agent`. Otherwise `resolveAuthorization()` decides, as for `supercompact`: denied gives
-  the same kind of error; "allowed" with confirmation asks once for all parts, with their ends and sizes; allowed runs. An
-  `agent-driven-allow-once` is used up when the parts are accepted, not by the list. A grant from `run` does not count: it is
-  for the full supercompaction it prepares.
-- Numbers belong to the last list. It is dropped when a section is applied, by `/tree` and by a compaction, and at
-  `agent_settled` when the agent asked for it itself. Then the tool says to get a new one.
-- Parts must not overlap. For agents acting by themselves also: at least 5k tokens each, and the list ends about 20k tokens
-  before the end of the conversation, so the latest work cannot be picked.
-- It works without a terminal interface too, since nothing has to be drawn or navigated.
+  with the guidance. With it, it compacts those parts of the last list, all at once. Parts must not overlap.
+- `/supercompact section --agent` allows it once, and sends the list along. Otherwise the agent needs the permission without
+  confirmation: `agent-driven-allow`, `agent-driven-allow-once` (used up when parts are accepted, not by the list), or the settings.
+  With the permission that asks first, and with only a grant from `run`, the tool refuses and names the commands that the user can
+  run. So there is no confirmation dialog, and nothing to share with that of `supercompact`.
+- It also refuses during a supercompaction or another section job, without a model, with an empty list, and for numbers that are not
+  in the last list.
+- The list is forgotten when sections are applied, and by `/tree`, a compaction, and the start or end of a session.
 
 ### The list (`src/section-agent.ts`)
 
 - A user message starts a new number, as now. So does an agent message once the current number holds 20k tokens or more, marked
-  `agent:`. So a long run can be split, and a short conversation looks the same as before.
-- When the sections are applied, the result of the tool call that returned the list is replaced with "(The list was used.)".
+  `agent:`. A short conversation looks the same as before.
+- When the agent asks for it, the list ends 20k tokens before the end of the conversation, and at least before the message with
+  the call: that one has no result yet, and the latest work is not finished.
+- The guidance says that a part under about 5k tokens is not worth it. No check for that.
+- When the sections are applied, the result of the call that returned the list is replaced with "(This list was used.)". That edit is
+  not in a marker, so undo leaves it alone.
 
 ### The job (`src/index.ts`)
 
-- A job holds `parts`, each with its pick, entry IDs, instructions and summary. All parts are written and checked at the
-  same time, each in its own side conversations (with its own ID on Claude Bridge). They are applied together: all edits,
-  then one marker per part, so each has its own row and its own undo.
+- A job holds `parts`, each with its pick, entry IDs, instructions and summary. All are written and checked at the same time, each in
+  its own side conversations (with its own ID on Claude Bridge). They are applied together: all edits, then one marker per part, so
+  each has its own row and its own undo.
 - The widget shows how far they are: `Compacting 3 sections: 1 of 3 ready…`; with one part it stays as it is.
-- When the agent picked: a part that fails, is not smaller, or stays disputed is left as it is, and a warning says which.
-  The others go on. Nobody may be there to decide, and nothing is lost. A section that the user picked still asks.
-- `reviewSections` asks for each part in turn, then applies the accepted ones together.
-- An agent acting by itself has no command, and only a command can navigate. So its job is applied at `turn_end` only. If the
-  agent has stopped, the message to go on starts a turn, and the parts are applied at the end of that turn's first step, whether
-  or not it had tool results. That one request still has the old context.
+- When the agent picked, a part that fails, is not smaller, or stays disputed is left as it is, and a warning says which. The others
+  go on. A section that the user picked still asks when disputed.
+- `reviewSections` asks for each part of a job that the user started, and applies the accepted ones together. It does not hold up
+  sections that the agent started itself.
+- Only a command can navigate, and an agent acting by itself has none. So its parts are applied at `turn_end` of any completed step.
+  - If that step was the last one, the handler also returns the message to go on, with `continue: true`.
+  - If the agent had already stopped, the message to go on starts a turn, and the parts are applied after its first step. That one
+    request still has the old context, from cache.
+  - The message is sent at most once per job.
 - The message to go on: "The sections you picked are summarized. Go on with authorized, unfinished work. If there is none, say
   so in one line."
+- It works without a terminal interface too: the widget is skipped.
 
 ### Tests, README, changelog; release 0.16.0
 
 ## Left out
 
-- Telling agents when to compact on their own, such as at a context size: the automatic full supercompaction does that. The user
-  or their agent files can ask for it.
+- Telling agents when to compact: the context alarm comes next, and the user can ask for it.
 - Undoing several sections at once: `--undo` can be repeated.
-- Settings for the 20k and 5k limits.
+- Settings for the limits.
 
 ## Checks
 
-- Tests for: each permission, also without a UI; allow-once used up by the parts only; no list, an old list, overlap, too small,
-  too recent; a split run; several parts at once, with one failing, one disputed, one not smaller; review of several; applied at
-  `turn_end` with and without tool results, and after the message to go on; the list gone afterwards; undo of one of several.
+- Tests for: each permission; allow-once used up by the parts only; no list, an old list, wrong numbers, overlap; a split run; the end of
+  the list; several parts at once, with one failing, one disputed, one not smaller; review of several; applied in the middle and at
+  the end of a run, and after the message to go on, also when that turn fails; the list gone afterwards; undo of one of several.
 - `scripts/live-pi`: an agent that compacts two parts by itself in the middle of a run, and one that has stopped.
 - Real runs on DeepSeek Flash and Claude Bridge with Haiku: a long job with several finished parts and the permission; what they
-  pick, wall clock time for three parts, and whether they go on.
-
-## Unsure
-
-- Whether several requests at once with one session ID are fine on all providers. Codex was read before: it opens a second
-  connection when the first is busy.
-- Whether "Needs the user's permission" in the description keeps agents from trying it without one.
-
-## Review, not worked in yet
-
-- `reviewSections`: a job from an agent acting by itself has no command context, so confirming it later must use the
-  context of the command that the user runs. Without a terminal interface, review can never happen: refuse or skip it there.
-- Send the message to go on at most once per job. Otherwise a turn that fails or is aborted brings it back again and again.
-- The confirmation for "allowed" must share the lock, abort and revocation of `supercompact`, refuse without a UI (also for the
-  list), and check permission and list again after the answer.
-- Drop the list on `session_start` and `session_shutdown` too. Refuse during a supercompaction, without a model, with an empty
-  `sections`, and with an empty list. One failing part must not end the others.
-- The denied error names `/supercompact section --agent`, not `run`.
-- Find the list's tool result by its call ID when applying, and keep that edit out of the marker, so that undo leaves it alone.
-- Guard the widget with `ctx.hasUI`.
-- Several requests at once with one session ID are safe on the providers read, except Claude Bridge, where each needs its own.
+  pick, wall clock time, whether they go on, and what every call cost.
 
 # Fix: side conversations missed the prompt cache
 
