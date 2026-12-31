@@ -7,11 +7,8 @@ them. In this order:
 1. `pi-subagent`: show the context size ("150k tokens of context") when a sub-agent finishes and in its progress reports. Pass extra
    Pi flags, set per agent type. Sub-agents already load the user's extensions, with `context_available_show` and both
    `supercompact` tools, but have no permission to compact.
-2. `pi-supercompact`: a flag that gives the agent that permission for one Pi process, like `--supercompact-auto` for the automatic
-   one.
-   The agent also has to know what it may do. The user: "shouldn't you know if you are or are not allowed to compact on your own?"
-   So one hidden line comes with the next message whenever that has changed since the agent was last told, whether by command,
-   settings or flag, and again after a full compaction. At the end of the conversation, it costs no prompt cache. It stays there.
+2. `pi-supercompact`: done in 0.17.0. `--supercompact-agent-allow` gives the agent that permission for one Pi process, and a hidden
+   line tells the agent whether it may compact: at the start if it may, after each change, and again after a full compaction.
 3. `pi-context-available`: the alarm, see `docs/pi-context-available/PLAN.md`, plus a flag that turns it on.
 
 # Section compaction
@@ -793,6 +790,18 @@ Status: released in pi-supercompact 0.16.0.
   step that applies the sections.
 - Agents fill in `instructions` with what they want kept, although it is meant for the user's wishes. Harmless.
 - Not run on Opus or in a long conversation yet.
+
+# Quality of the summaries (0.17.0)
+
+A fork compared the three sections of the builds of 0.15.0 to 0.16.0 with their originals, and earlier sections with the user's
+messages only. Nothing serious was lost. The summaries did not always name what was not tested, and one listed an agent's proposal as
+the user's decision, so the prompts now say so. Not measured yet whether that helps.
+
+- Full supercompaction on Claude Bridge with Haiku, in a session with sections compacted before and an empty message as from
+  `pi-retry`: the check read 82k tokens from cache and sent under 3k. Not run on Opus.
+- Pi refuses to compact about 20k tokens or less ("session too small"). The check of the summary is wasted then.
+- Known and left: on Pi's own Anthropic provider, a side call replaces the thread state of the session, so the next turn sends all
+  messages again. According to `neon`, from reading the code, the prompt cache still hits.
 
 # Fix: side conversations missed the prompt cache
 
