@@ -9,6 +9,9 @@ them. In this order:
    `supercompact` tools, but have no permission to compact.
 2. `pi-supercompact`: a flag that gives the agent that permission for one Pi process, like `--supercompact-auto` for the automatic
    one.
+   The agent also has to know what it may do. The user: "shouldn't you know if you are or are not allowed to compact on your own?"
+   So one hidden line comes with the next message whenever that has changed since the agent was last told, whether by command,
+   settings or flag, and again after a full compaction. At the end of the conversation, it costs no prompt cache. It stays there.
 3. `pi-context-available`: the alarm, see `docs/pi-context-available/PLAN.md`, plus a flag that turns it on.
 
 # Section compaction
