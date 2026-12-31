@@ -507,7 +507,7 @@ README: "Only you can start it: agents have no tool for it" and the list of regi
 
 # Follow-up: check the summary of a full supercompaction
 
-Status: plan, in review.
+Status: agreed, being built.
 
 ## Purpose
 
@@ -537,9 +537,15 @@ It stays in the foreground, as agreed before: its next action would go stale in 
   abort to cancel)`.
 - During the check the session is idle, so these can happen:
   - A turn starts (the user writes, or a background task reports): the check stops, since the summary, the next action and
-    the choice to continue may be out of date. When that turn has settled, the supercompaction starts over with a new
-    decision, as `force` does, keeping the user's flag and extra context. This second time it is not checked, so that it
-    cannot go on forever, and a notification says so. If it cannot start, it says why.
+    the choice to continue may be out of date. The request goes into a new phase, `restarting`, for the length of that turn, so
+    that everything that looks for a running supercompaction still finds one: the `supercompact` tool, the automatic triggers,
+    abort, Escape, `/tree` and the end of the session. When the turn has settled, the old request and its consumed preparation
+    are cleared, and `beginSupercompact` starts over without a preparation, as `force` does: new decision, new summary. This
+    second time it is not checked, so that it cannot go on forever, and a notification says so. If it cannot start, it says why.
+  - For that, the user's `--continue` or `--stop` stays on the request until the compaction starts (today the decision
+    clears it, and `run` keeps it only in the preparation), and the extra context of `run` is passed on too.
+  - A compaction while `restarting` drops the restart, with a notification: the context is small again, and the first summary is
+    out of date.
   - `/tree`, a new session, shutdown or `/supercompact abort`: the check and the supercompaction end, and the hidden reply
     shows again. After shutdown, nothing touches `ctx` or `pi` any more.
   - `/compact`, or Pi compacting by itself: the check stops, and `session_compact` finishes the supercompaction with the
@@ -596,8 +602,9 @@ The check prompt:
 ## Checks
 
 - Tests for: agreed at once; changed after a point; never agreed; a failed, cut-off and unusable side reply; a new version
-  without a next action; Pi having compacted before the check; the setting off, invalid and absent; a turn (then a new decision, no second check), `/tree`,
-  `/compact`, abort and shutdown during the check; a section waiting at the same time; no UI; continue and stop afterwards; the original reply gone from context and display, also after a restart; the
+  without a next action; Pi having compacted before the check; the setting off, invalid and absent; a turn (then a new decision, no second check, with the
+  user's flag and extra context from `run` and `force`); the `supercompact` tool, the automatic triggers, abort and a
+  compaction during that turn; `/tree`, `/compact`, abort and shutdown during the check; a section waiting at the same time; no UI; continue and stop afterwards; the original reply gone from context and display, also after a restart; the
   checker not seeing the summary request.
 - `scripts/live-pi` with a fake model: the widget, a corrected summary, typing during the check.
 - Real runs on DeepSeek Flash and Claude Bridge, with `run` and `force`: time and tokens that the check adds, cache use, and
