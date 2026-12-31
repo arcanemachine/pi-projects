@@ -162,7 +162,7 @@ wording following: "compact this message and everything after it", "compact to t
 - After the mark, each row's count is the size of the section if the cursor stopped there, above and below the mark.
 - The marked row keeps a `•` where the cursor row has `>`.
 - The title starts as `Compact a section: pick one end`. After the mark it counts what is selected: `Compact 1 message +
-  agent responses`, `Compact 3 messages + agent responses`, or `Compact all messages`. Responses are mentioned when the
+agent responses`, `Compact 3 messages + agent responses`, or `Compact all messages`. Responses are mentioned when the
   section covers messages that are not listed. The user found longer wording too much.
 - The confirmation repeats that line as a question, quotes one message or both ends, and shows the size before and after.
 
@@ -290,3 +290,88 @@ Limits: only the user starts and confirms it. On-screen wording stays short. No 
 - Real runs on DeepSeek Flash and on Claude Bridge with Sonnet: a turn with a tool call ran while the forks worked, all
   finished, the forks read nearly everything from cache, and three recall questions were answered after applying.
 - Not run on Opus or an OpenAI provider.
+
+# Follow-up: apply by itself, and a spinner
+
+Status: released in pi-supercompact 0.12.0.
+
+## Purpose
+
+The user tried 0.11.0 and reported:
+
+- After the pick, "I didn't see anything", because the status is in the footer: "I thought maybe it would show super
+  compaction with that little loading spinner thingy", like Pi's own "Working".
+- Confirming a second time: "I thought it would just automatically apply. … I'm not going to read those transcripts most
+  of the time. I'm trusting that we have a good process … maybe there could be like a setting … make the user review this
+  and I would default that setting to off".
+
+This reverses "the user confirms every summary" from the part above.
+
+## Changes (`packages/pi-supercompact`)
+
+### `src/index.ts`
+
+- A job has one state: `summarizing`, `review` (waits for the user), `waiting` (for the agent to finish) or `applying`.
+- A finished summary on which the forks agreed is applied without asking: at once when the session is idle, otherwise
+  after the next `agent_settled`. One function does this for both, with the checks that exist: idle, no other
+  supercompaction, all entries still replaceable. If the session is busy, it stays in `waiting`.
+- After `agent_settled`, applying starts in a `setTimeout(…, 0)`: Pi's own listeners finish first, and would otherwise
+  draw the output of `!` commands twice. The timer checks that the job is still the current one, and in `waiting`.
+- While `applying`, nothing starts it a second time.
+- `navigateTree` can throw, also when a prompt is just being prepared, which `isIdle()` does not show. If the session is
+  busy after a throw, the job goes back to `waiting`; the next `agent_settled` tries again. Any other error ends the job
+  with a notification. If another extension cancels the navigation, the job goes to `review` and says so, instead of
+  trying again after every turn.
+- The confirmation remains for two cases: the forks did not agree after three checks, or the setting asks for it. Then
+  `/supercompact section` opens it as now. After "Yes" while the agent runs, the job goes to `waiting`.
+- `/supercompact section` in `waiting` or `applying` opens nothing, and says that the summary is applied when the agent
+  finishes and how to cancel.
+- When the section is gone: a warning, and the job ends. The editor with the summary to copy goes: it would open while the
+  user types, and a summary of a section that is gone has little use.
+- The footer status is replaced by a widget above the input (`ctx.ui.setWidget`), with pi-tui's `Loader`:
+  - `⠹ Compacting section: writing the summary… (/supercompact abort to cancel)`, and the other steps;
+  - `⠹ Compacting section: waiting for the agent to finish…` when only applying is left;
+  - without a spinner: `Section ready: run /supercompact section to check and apply it`.
+- The widget wraps the `Loader`: `dispose` calls its `stop()`, so nothing keeps running after the widget is removed or the
+  session ends, and `render` leaves out its first, empty line, since Pi already puts one above widgets.
+- The notification "The section summary is ready" stays only for the confirmation, and names the reason when the forks did
+  not agree.
+
+### Setting
+
+- `reviewSections` in `pi-supercompact` settings, `false` by default. Read and validated with the others, global and per
+  trusted project.
+
+### Tests, README, changelog; release 0.12.0
+
+## Left out
+
+- `agent_before_settle`, which could add the edits without navigating: it works only at the end of a turn, so an idle
+  session would need the other way as well.
+- A command or flag for the setting. A setting is what the user asked for.
+- `/supercompact section --agent`, which comes next and separately.
+
+## Checks
+
+- Tests for: applied when idle; applied after the turn when busy; still busy after `agent_settled`; a second
+  `agent_settled` while applying; a throw while busy and otherwise; cancelled by another extension; confirmation when the
+  forks disagree, and with the setting; "Yes" while busy; the command while waiting; section gone; abort and shutdown
+  while waiting; the setting valid, invalid and absent; the spinner stopped on every way out.
+- `scripts/live-pi`: the spinner alone and beside "Working…"; text typed in the input stays when the section is applied.
+- One real run on DeepSeek and on Claude Bridge with a turn meanwhile.
+
+## Settled by reading Pi 1.12.0
+
+- Navigating leaves open dialogs, the focus and typed text alone.
+- A command's context stays usable until the session is replaced or reloaded.
+- Accepted: `/tree` shows the conversation as it was when it opened. If a section is applied while it is open, choosing
+  the old position goes back to before the compaction. Extensions cannot see that it is open. The README says so.
+
+## Outcome
+
+- An unexpected error while applying keeps the summary for another try, instead of ending the job.
+- Settings that cannot be used turn `reviewSections` on.
+- A waiting section is also applied when a full supercompaction ends without another turn: `updateStatus`, which runs after
+  every change of its state, starts that.
+- Real runs on DeepSeek Flash and on Claude Bridge with Sonnet: the section waited for a turn that ran meanwhile, applied
+  itself, and three recall questions were answered. Not run on Opus or an OpenAI provider.
