@@ -1,10 +1,6 @@
 # Next
 
-## 1. Sections during a run, going on afterwards, and undo
-
-The last part of this file. It is what the next step needs, and useful without it.
-
-## 2. Agents compact sections by themselves
+## Agents compact sections by themselves
 
 Its own release. The user: "agent-driven allow means agent can run its own show. … if it can super compact the whole thing. Why
 can't it super compact part of it?" So `agent-driven-allow` is to cover sections too, without `/supercompact section --agent`.
@@ -627,7 +623,7 @@ The check prompt:
 
 # Follow-up: sections during a run, going on afterwards, and undo
 
-Status: plan, in review.
+Status: released in pi-supercompact 0.15.0.
 
 ## Purpose
 
@@ -707,3 +703,14 @@ Status: plan, in review.
   edited history and goes on. A real run still has to show it.
 - Pi draws a custom entry from `turn_end` right away.
 - `event.context.canContinue` is also true when only an extension's message is pending, so it does not show that the run goes on.
+
+## Outcome
+
+- The request to pick and the message to go on stay in the context until `agent_settled`, also after an abort during the run.
+  So the forks of a section that the agent picked see the request too.
+- Real runs on DeepSeek Flash and Claude Bridge with Sonnet, two each. In the middle of a run, the section was replaced two
+  steps after the pick, and the agent went on; Claude Bridge read most of the rest from cache. An agent that had stopped went
+  on by itself and wrote the file it was asked for. After an undo, all four knew a detail from a log line again.
+- After an undo, nothing in the context shows that the section was ever compacted. One agent, told to write a file only after
+  the compaction, then apologized for having written it too early. Accepted: it takes such an instruction.
+- Not run on Opus, an OpenAI provider, or a long conversation.
