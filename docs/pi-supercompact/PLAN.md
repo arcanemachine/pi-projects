@@ -45,8 +45,8 @@ Plain data in and out.
   the first row, such as a compaction summary and supercompact's message after it, cannot be picked and stay.
 - Each row has its first line of text (or its tool names), its role, and its token estimate from Pi's `estimateTokens`
   (chars / 4). One method everywhere, so the numbers add up.
-- A picked user message ends where the next user message starts, so its replies are included. A picked agent message
-  covers only itself and its tool results.
+- A picked message covers everything up to the next listed row. With agent messages hidden, a user message therefore
+  includes its replies. With them shown, each message covers only itself and its tool results.
 - For a range, list the entries to replace. Pi can edit user, assistant, tool-result and custom messages. Anything else
   in the range (`!` commands, branch summaries) stays as it is.
 
@@ -57,7 +57,8 @@ Two threads of model calls share the conversation as their prefix. Neither sees 
 1. **Writer** drafts the summary in `<summary>` tags.
 2. **Checker** compares the draft with the original messages and tool results. Each point must quote the message that
    proves it and say what goes wrong otherwise. It reports what is wrong, invented, missing and needed later, or
-   unnecessary. "Nothing to change" is a good answer. Its last line is `Agreed` or `Not agreed`.
+   unnecessary. "Nothing to change" is a good answer. Its last line is `Agreed` or `Not agreed`. The first check must
+   list what it compared: DeepSeek Flash once answered a bare "Agreed" to a draft that lacked the cause and the fix.
 3. The writer answers every point: it fixes it, or declines it with the reason, and sends the new version. The checker
    answers that in the same thread.
 4. At most three checks. If they still disagree, the confirmation says so and shows the open points.
@@ -139,9 +140,7 @@ It cannot replay `context_edit` entries, so saving fails when one lies in the re
 - Plant errors in a draft (a wrong value, an invented fact, a missing constraint) and see whether the checker finds them.
 - Each package's own verification commands.
 
-## Unsure
+## Status
 
-- Does a loader on screen keep `agent_start` from other extensions visible to our handler, so that the abort works?
-- Does the chat redraw correctly after `navigateTree` to the marker, with no text left in the editor?
-- Should a forced system prompt (an extension returning `systemPrompt`) be copied from the last request? Without it the
-  forks still work, but miss the cache in such sessions.
+Released in pi-supercompact 0.9.0 and pi-tree-editor 0.1.11. A system prompt that another extension puts in place is
+copied from the last request, so that such sessions reach the cache too.
