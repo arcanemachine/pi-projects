@@ -30,6 +30,19 @@ After a compaction, an agent knew only from the summary whether and when to comp
 - Full supercompaction: no sizes, since Pi does not know the new one yet.
 - Nothing changes for compactions that the user starts from the list.
 
+First real use, on Opus in a long conversation: three parts at once took about a minute. The context went from 321k to 136k tokens;
+the note had estimated 157k. Each side call sent at most about 6k new tokens, and the rest was sent again once.
+
+A fresh `neon` compared the three summaries with the originals. The summaries were safe to go on from:
+
+- No wrong test claims. One wrong detail: invalid `/context alarm` arguments show an error and change nothing, they do not fall back
+  to 300k.
+- One proposal of the agent was listed among the user's decisions (the fallback for an invalid `atTokens`).
+- Two findings called serious were not: messages after the parts had settled both, and the reviewer had not been given those. Next
+  time, give it the later messages too.
+- Some points were listed as open "when the section ended" although later messages had settled them. The prompt already asks to
+  leave those out. Harmless, so the prompt stays as it is.
+
 # Section compaction
 
 ## Purpose
