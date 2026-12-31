@@ -22,6 +22,9 @@ Details, such as when a message is delivered and whether it starts a turn: `docs
 ## Testing
 
 - Check what the user sees, or reproduce a bug that needs the real interactive Pi, with `scripts/live-pi` (`-h`); it can also compare old and new code. When Pi's SDK or `--mode rpc` can cover it, write a permanent test instead.
+- `scripts/check-cache [session.jsonl]` (`-h`) shows which model calls missed the prompt cache and why, for any Pi session. Sub-agents that `pi-subagent` started from it are included; to check one alone, give its file from `~/.pi/agent/sessions/subagents/`.
+  - Run it after a real test of anything that makes model calls, starts sub-agents or changes what the model sees, and when the user reports a cache miss.
+  - Test with a session that was also reloaded and compacted: short, fresh ones hide such problems, and in a long one a single miss is expensive.
 
 ## Tooling quirks
 

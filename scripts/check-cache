@@ -1,0 +1,231 @@
+#!/usr/bin/env node
+// Find model calls that missed the prompt cache. For agents; see usage below.
+import * as fs from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+
+const usage = `check-cache: find model calls of a Pi session that missed the prompt cache
+
+Usage:
+  check-cache [--all] [--since <time>] [--min <tokens>] [session.jsonl]
+
+It reads the session and those of the sub-agents that it started. Without a
+file, it takes $PI_SESSION_FILE. Calls that extensions make on the side, such as
+those for a compaction, are included if they were recorded as usage.
+
+A call should read from the cache what the call before it had sent. What it sent
+again instead counts as missed. There can be a good reason:
+  history edited  a compaction or an edit; happens once each time
+  other model     the model was changed
+  idle            more than an hour since the call before
+All other misses are marked with "MISS", and make the exit code 1.
+
+Options:
+  --all            List every call, not only the misses
+  --since <time>   Only calls from then on, such as 2026-12-31T22:00
+  --min <tokens>   Ignore smaller misses (default 5000). Those below 5% of what a
+                   call sent are always ignored.
+
+What it cannot see: calls that were not recorded, sub-agents of sub-agents, and
+sub-agents whose session is not in the "subagents" folder. A first call has
+nothing to compare with, except in a fork, which has the calls it was copied with.
+`;
+
+const IDLE_MS = 60 * 60 * 1000;
+const MIN_SHARE = 0.05;
+const EDITS = new Set(["compaction", "context_edit", "branch_summary"]);
+
+function fail(message) {
+  console.error(message);
+  process.exit(2);
+}
+
+function readOptions(args) {
+  const options = { all: false, since: 0, min: 5000, file: undefined };
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (arg === "-h" || arg === "--help") {
+      console.log(usage);
+      process.exit(0);
+    } else if (arg === "--all") {
+      options.all = true;
+    } else if (arg === "--since") {
+      options.since = Date.parse(args[(index += 1)]);
+      if (Number.isNaN(options.since)) fail("--since needs a time");
+    } else if (arg === "--min") {
+      options.min = Number(args[(index += 1)]);
+      if (!(options.min >= 0)) fail("--min needs a number of tokens");
+    } else if (arg.startsWith("-") || options.file) {
+      fail(`Unexpected argument: ${arg}\n\n${usage}`);
+    } else {
+      options.file = arg;
+    }
+  }
+  options.file ??= process.env.PI_SESSION_FILE;
+  if (!options.file) fail("Give a session file, or set PI_SESSION_FILE");
+  return options;
+}
+
+function readEntries(file) {
+  const entries = [];
+  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+    try {
+      if (line) entries.push(JSON.parse(line));
+    } catch {
+      // The last line of a running session can be incomplete.
+    }
+  }
+  return entries;
+}
+
+/** The model call that an entry records, if it is one that reported its usage. */
+function toCall(entry) {
+  const isReply =
+    entry.type === "message" && entry.message?.role === "assistant";
+  if (!isReply && entry.type !== "usage") return undefined;
+  const source = isReply ? entry.message : entry;
+  const { input = 0, cacheRead = 0, cacheWrite = 0 } = source.usage ?? {};
+  const sent = input + cacheRead + cacheWrite;
+  if (sent === 0) return undefined;
+  return {
+    time: Date.parse(entry.timestamp),
+    kind: isReply ? "turn" : (entry.kind ?? "usage"),
+    isReply,
+    model: `${source.provider}/${source.model}`,
+    sent,
+    cached: cacheRead,
+  };
+}
+
+/** Calls of one session, each with what it missed compared with the reply before. */
+function readCalls(entries) {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const start = Date.parse(entries[0]?.timestamp ?? 0);
+  const calls = [];
+  for (const entry of entries) {
+    const call = toCall(entry);
+    // A fork begins with copies of the calls of its parent.
+    if (!call || call.time < start) continue;
+
+    let edited = false;
+    let before;
+    for (
+      let parent = byId.get(entry.parentId);
+      parent && !before;
+      parent = byId.get(parent.parentId)
+    ) {
+      if (EDITS.has(parent.type)) edited = true;
+      const candidate = toCall(parent);
+      if (candidate?.isReply) before = candidate;
+    }
+
+    call.missed = before
+      ? Math.max(0, Math.min(before.sent, call.sent) - call.cached)
+      : 0;
+    if (!before) call.note = "first call";
+    else if (before.model !== call.model) call.reason = "other model";
+    else if (edited) call.reason = "history edited";
+    else if (call.time - before.time > IDLE_MS) call.reason = "idle";
+    if (before) call.idle = Math.round((call.time - before.time) / 60_000);
+    calls.push(call);
+  }
+  return calls;
+}
+
+function textOf(content) {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content.map((part) => part.text ?? "").join("\n");
+}
+
+/** Sessions of the sub-agents, found by the task that each was given. */
+function findSubagents(entries) {
+  const folder = join(
+    process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent"),
+    "sessions",
+    "subagents",
+  );
+  const spawned = entries
+    .filter((entry) => entry.message?.toolName === "subagent_spawn")
+    .map((entry) => entry.message.details)
+    .filter((details) => details?.agentId && details.task);
+  if (spawned.length === 0 || !fs.existsSync(folder)) {
+    return { found: [], missing: spawned.length };
+  }
+
+  const start = Date.parse(entries[0].timestamp);
+  const left = new Set(spawned);
+  const found = [];
+  for (const name of fs.readdirSync(folder)) {
+    const file = join(folder, name);
+    if (!name.endsWith(".jsonl") || fs.statSync(file).mtimeMs < start) continue;
+    const child = readEntries(file);
+    const childStart = Date.parse(child[0]?.timestamp ?? 0);
+    const prompts = child
+      .filter(
+        (entry) =>
+          entry.message?.role === "user" &&
+          Date.parse(entry.timestamp) >= childStart,
+      )
+      .map((entry) => textOf(entry.message.content));
+    for (const details of left) {
+      if (!prompts.some((prompt) => prompt.includes(details.task))) continue;
+      left.delete(details);
+      found.push({
+        name: `sub-agent ${details.agentId} (${details.agentType})`,
+        entries: child,
+      });
+      break;
+    }
+  }
+  return { found, missing: left.size };
+}
+
+const options = readOptions(process.argv.slice(2));
+const file = resolve(options.file);
+if (!fs.existsSync(file)) fail(`No such file: ${file}`);
+const entries = readEntries(file);
+const { found, missing } = findSubagents(entries);
+
+const count = (tokens) => tokens.toLocaleString("en-US");
+let unexplained = 0;
+for (const session of [{ name: "session", entries }, ...found]) {
+  const calls = readCalls(session.entries).filter(
+    (call) => call.time >= options.since,
+  );
+  if (calls.length === 0) continue;
+  const sent = calls.reduce((sum, call) => sum + call.sent, 0);
+  const cached = calls.reduce((sum, call) => sum + call.cached, 0);
+  console.log(
+    `${session.name}: ${calls.length} calls, ${count(sent)} tokens sent, ${((cached / sent) * 100).toFixed(1)}% from cache`,
+  );
+  for (const call of calls) {
+    const isMiss =
+      call.missed >= Math.max(1, options.min, call.sent * MIN_SHARE);
+    const isUnexplained = isMiss && !call.reason;
+    if (isUnexplained) unexplained += 1;
+    if (!isMiss && !options.all) continue;
+    const columns = [
+      isUnexplained ? "MISS" : "    ",
+      new Date(call.time).toISOString().slice(0, 19),
+      call.kind.padEnd(20),
+      `sent ${count(call.sent)}`.padEnd(14),
+      `cached ${count(call.cached)}`.padEnd(16),
+      `missed ${count(call.missed)}`.padEnd(16),
+      [
+        isMiss ? call.reason : call.note,
+        isMiss ? `${call.idle} min after the call before` : undefined,
+      ]
+        .filter(Boolean)
+        .join(", "),
+    ];
+    console.log(`  ${columns.join("  ")}`.trimEnd());
+  }
+}
+if (missing > 0) console.log(`Sub-agents without a session file: ${missing}`);
+console.log(
+  unexplained > 0
+    ? `${unexplained} unexplained cache misses`
+    : "No unexplained cache misses",
+);
+process.exitCode = unexplained > 0 ? 1 : 0;
