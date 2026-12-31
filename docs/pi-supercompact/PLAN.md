@@ -190,3 +190,103 @@ README, CHANGELOG, tests, and release 0.10.0.
 ## Status
 
 Released in pi-supercompact 0.10.0.
+
+# Follow-up: background work, a visible result, better estimates
+
+Status: released in pi-supercompact 0.11.0.
+
+## Purpose
+
+After the first real use (179 entries), the user reported:
+
+- "It took quite a while. Could we not have kept this session going and then just let the compaction run in the
+  background and then apply?"
+- After it was applied, "all I see are the words navigated to the selected point"; there should be a user-facing
+  "compaction has been applied" message.
+- "We should say somewhere that token numbers are estimated", and perhaps estimate from the known token budget.
+
+Limits: only the user starts and confirms it. On-screen wording stays short. No undo command, no `--agent`.
+
+## Measured
+
+- Forks during a normal turn with the session's own ID: fine on DeepSeek. On Claude Bridge both the user's turn and the
+  fork end with "Conversation replaced" (2 of 2 runs).
+- Forks with the ID `<session ID>-section`: both finish on both providers. On the bridge, the first fork call then
+  misses the cache (wrote 16,070 tokens, read 4,908). After copying the bridge's saved state to the new ID, it wrote 56
+  and read 20,920.
+- Characters / 4 said the real section held 151k tokens; the context really shrank by about 249k. Scaled by the real
+  context size / the estimate of the whole context (1.67), the estimate is 251k. One conversation, on Opus.
+- The marker line does render, but as plain text right above Pi's "Navigated to selected point". Pi's `showStatus`
+  replaces the text of the last status line, so a notification right after navigating should replace that line.
+
+## Changes (`packages/pi-supercompact`)
+
+### `src/index.ts`
+
+- After the pick, the command returns and the forks run in the background. The conversation sent, the model, the
+  thinking level and the system prompt are captured at the start, so every fork call has the same prefix.
+- `agent_start` no longer aborts the forks. `session_shutdown` still does, and drops a finished summary before it
+  updates the status. Pi invalidates `ctx` and `pi` right after that event, so nothing in the background touches them once
+  the run was stopped with `SESSION_ENDED`: no status, notification, usage entry or cleanup through them.
+- Status while working: `Section: writing the summary 🗜️ ` and so on, from the existing steps. When finished:
+  `Section ready: /supercompact section 🗜️ `, plus one notification. No dialog opens by itself. It has its own status key
+  (`pi-supercompact:section`), so it does not hide the permission status.
+- A summary that is not smaller than the section is refused when the forks finish, and again after an edit.
+- `/supercompact section` with a finished summary opens the confirmation: Yes / View or edit the summary / Discard.
+  Escape keeps it for later. While the forks work, the command says so. Both are checked before the
+  idle check, which only guards a new pick and applying.
+- `/supercompact abort` cancels either, and never stops an agent turn because of them.
+- Applying needs an idle session, else it asks to wait and keeps the summary. The check that all entries can still be
+  replaced stays, and still shows the summary to copy when it fails.
+- After applying: the notification `Section compacted. The agent now sees the summary.`
+- The marker gets the summary text and renders like Pi's compaction row: a box with `[section compacted]`, the sizes, the
+  two ends, and the summary when expanded. Markers from 0.9.0 and 0.10.0 have no summary and still render.
+
+### `src/claude-bridge.ts` (new)
+
+- Only for the provider `claude-bridge`: the forks of one run share a new random ID, and the bridge's saved state is copied
+  to that ID first and deleted afterwards. A fixed ID would fail the second time: the bridge loads the saved state of an
+  ID only once per process. Same approach and validation as pi-subagent's `seedClaudeBridgeForkState`; the
+  packages are independent, so the code is copied. If the copy fails, the forks still run, uncached.
+- Other providers keep the session's ID, which some need for their cache.
+
+### `src/section.ts`, `src/section-picker.ts`
+
+- Sizes are scaled by `ctx.getContextUsage().tokens` / the estimate of the whole context including the system prompt.
+  Without a known context size, the factor is 1. Right after a section compaction, Pi itself only estimates until the
+  next reply, so the factor is then about 1 too. That is accepted. The same factor applies in the picker, the confirmation and the marker.
+- Wording: `~250k → ~3k tokens (estimated)` in the confirmation and the marker, and `Token counts are estimates` in the
+  picker. The README explains the method.
+
+### Tests, README, changelog; release 0.11.0
+
+## Left out
+
+- Applying by itself at the end of a turn (`agent_before_settle` accepts context edits): the user confirms every summary.
+- A percentage instead of tokens: the scaling already uses the known context size, and tokens compare with the footer.
+- Pausing forks while the agent responds: not needed with a separate ID.
+- Keeping a finished summary across a restart or `/reload`.
+
+## Checks
+
+- Tests for: a turn during the forks, one prefix for all calls, a finished summary kept while busy, discard, abort,
+  shutdown, entries gone at confirmation, no use of `ctx` or `pi` after shutdown, two runs in one
+  session with different bridge IDs, abort during a turn leaving the turn alone, an old marker, bridge state copied, invalid
+  and removed, scaling with and without known usage.
+- `scripts/live-pi`: typing and sending while the forks work, then applying; the result row collapsed and expanded.
+- A real overlap on Claude Bridge and DeepSeek, with cache use, and recall after applying.
+
+## Settled by reading Pi 1.12.0
+
+- OpenAI providers keep no state per session that overlapping requests could break: Codex opens a second WebSocket when
+  the first is busy.
+- `getContextUsage()` returns null tokens after a full compaction until the next reply.
+- A command's context stays valid after its handler returned, until the session is replaced or reloaded.
+
+## Outcome
+
+- The bridge's state is copied without validation, since the bridge validates it when loading. It saves the state again
+  after its process has exited, so the copy is removed twice: at the end, and 10 seconds later.
+- Real runs on DeepSeek Flash and on Claude Bridge with Sonnet: a turn with a tool call ran while the forks worked, all
+  finished, the forks read nearly everything from cache, and three recall questions were answered after applying.
+- Not run on Opus or an OpenAI provider.
