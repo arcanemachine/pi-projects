@@ -8,6 +8,7 @@
      before it is applied, reusing the exchange in `src/section-summary.ts`, with at most three checks.
    - The checker's prompt needs its own points: the summary must carry the work on, with the recorded continuation and one
      next action.
+   - A setting chooses between checked and one-shot, as the user suggested. Proposed default: checked.
    - It stays in the foreground, so the user waits longer. To settle: whether automatic supercompaction, which can run close
      to the context limit, also gets the check, and what happens when the two do not agree with nobody there to ask.
 
