@@ -1,12 +1,8 @@
 # Next
 
-## 1. A checker for full supercompaction
+## Agents compact sections by themselves
 
-The last part of this file.
-
-## 2. Agents compact sections by themselves
-
-Its own release, after the checker. The user: "agent-driven allow means agent can run its own show. … if it can super compact
+Its own release. The user: "agent-driven allow means agent can run its own show. … if it can super compact
 the whole thing. Why can't it super compact part of it?" So `agent-driven-allow` is to cover sections too, without
 `/supercompact section --agent`.
 
@@ -507,7 +503,7 @@ README: "Only you can start it: agents have no tool for it" and the list of regi
 
 # Follow-up: check the summary of a full supercompaction
 
-Status: agreed, being built.
+Status: released in pi-supercompact 0.14.0.
 
 ## Purpose
 
@@ -614,3 +610,16 @@ The check prompt:
 
 - Pi can compact by itself during a supercompaction: after the summary turn but before `agent_settled`, and before a new
   prompt's `agent_start`. `/compact` can come at any time in the check.
+
+## Outcome
+
+- After a restart, the first handoff stays in the session as an ordinary reply too. So the details of the compaction list
+  every reply that the final summary replaces.
+- A checker that found an error but forgot its verdict line was asked again without its own reply, and then agreed. It now
+  sees that reply. This applies to sections too.
+- DeepSeek often writes "- Next action" instead of a heading. Such summaries were rejected, and before the check existed,
+  Pi's own summary was used in their place. All usual forms count now.
+- Planted errors (a missing rule, a wrong next action, a wrong file) on the version before these fixes: Sonnet corrected
+  3 of 3. On the final version, DeepSeek Flash corrected 12 of 12. Sonnet did not run again on that one.
+- The check took 5 to 64 seconds, in a conversation of about 45,000 to 60,000 tokens, and read nearly all of it from cache.
+- Not run on Opus, an OpenAI provider, a long conversation, or with a real automatic trigger.
