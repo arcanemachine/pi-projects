@@ -18,11 +18,14 @@ again instead counts as missed. There can be a good reason:
   history edited  a compaction or an edit; happens once each time
   other model     the model was changed
   idle            more than an hour since the call before
-All other misses are marked with "MISS", and make the exit code 1.
+All other misses are marked with "MISS", and make the exit code 1. If the system
+prompt or the tools changed just before, such as after an edit of AGENTS.md and
+a /reload, the changed parts are named.
 
 Options:
   --all            List every call, not only the misses
-  --since <time>   Only calls from then on, such as 2026-12-31T22:00
+  --since <time>   Only calls from then on, such as 2026-12-31T22:00.
+                   All times are UTC.
   --min <tokens>   Ignore smaller misses (default 5000). Those below 5% of what a
                    call sent are always ignored.
 
@@ -50,7 +53,9 @@ function readOptions(args) {
     } else if (arg === "--all") {
       options.all = true;
     } else if (arg === "--since") {
-      options.since = Date.parse(args[(index += 1)]);
+      const time = args[(index += 1)] ?? "";
+      const hasZone = /(Z|[+-]\d\d:\d\d)$/.test(time) || !time.includes("T");
+      options.since = Date.parse(hasZone ? time : `${time}Z`);
       if (Number.isNaN(options.since)) fail("--since needs a time");
     } else if (arg === "--min") {
       options.min = Number(args[(index += 1)]);
@@ -97,6 +102,17 @@ function toCall(entry) {
   };
 }
 
+/** Parts of the system prompt and tools that an entry changed, by name. */
+function changedParts(entry) {
+  if (entry.type !== "message" || entry.message?.role !== "system") return [];
+  const { sections, toolsAdded, toolsRemoved } = entry.message;
+  const tools = [...(toolsAdded ?? []), ...(toolsRemoved ?? [])];
+  return [
+    ...Object.keys(sections ?? {}),
+    ...new Set(tools.map((tool) => `tool ${tool.name}`)),
+  ];
+}
+
 /** Calls of one session, each with what it missed compared with the reply before. */
 function readCalls(entries) {
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
@@ -108,6 +124,7 @@ function readCalls(entries) {
     if (!call || call.time < start) continue;
 
     let edited = false;
+    const changed = [];
     let before;
     for (
       let parent = byId.get(entry.parentId);
@@ -115,6 +132,7 @@ function readCalls(entries) {
       parent = byId.get(parent.parentId)
     ) {
       if (EDITS.has(parent.type)) edited = true;
+      changed.push(...changedParts(parent));
       const candidate = toCall(parent);
       if (candidate?.isReply) before = candidate;
     }
@@ -126,6 +144,10 @@ function readCalls(entries) {
     else if (before.model !== call.model) call.reason = "other model";
     else if (edited) call.reason = "history edited";
     else if (call.time - before.time > IDLE_MS) call.reason = "idle";
+    if (before && changed.length > 0) {
+      const more = changed.length > 4 ? ` and ${changed.length - 4} more` : "";
+      call.changed = `changed: ${changed.slice(0, 4).join(", ")}${more}`;
+    }
     if (before) call.idle = Math.round((call.time - before.time) / 60_000);
     calls.push(call);
   }
@@ -214,6 +236,7 @@ for (const session of [{ name: "session", entries }, ...found]) {
       `missed ${count(call.missed)}`.padEnd(16),
       [
         isMiss ? call.reason : call.note,
+        call.changed,
         isMiss ? `${call.idle} min after the call before` : undefined,
       ]
         .filter(Boolean)
