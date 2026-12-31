@@ -1,24 +1,25 @@
 # Next
 
-## Agents compact sections by themselves
+## 1. Sections during a run, going on afterwards, and undo
 
-Its own release. The user: "agent-driven allow means agent can run its own show. … if it can super compact
-the whole thing. Why can't it super compact part of it?" So `agent-driven-allow` is to cover sections too, without
-`/supercompact section --agent`.
+The last part of this file. It is what the next step needs, and useful without it.
 
-- Today a section starts only when the agent's turn has ended, is applied only while it is idle, and starts no turn. An agent
-  on a long job would get no space back until it stops, and nothing would tell it to go on. Decided by the
-  user: the agent goes on by itself once the section is applied, without a nudge, also after `section --agent`. To settle:
-  compact during the run or resume the agent afterwards, and how it says that it has nothing left to do. An agent that keeps working after its pick has not been tested.
-- The agent needs the numbered list without the command.
+## 2. Agents compact sections by themselves
+
+Its own release. The user: "agent-driven allow means agent can run its own show. … if it can super compact the whole thing. Why
+can't it super compact part of it?" So `agent-driven-allow` is to cover sections too, without `/supercompact section --agent`.
+Direction, with its own plan and review still to come:
+
+- `supercompact_section` without numbers returns the list. The list leaves the context once the sections are applied.
 - Several sections in one go, which the user wants because one after the other takes too long. Each gets its own writer and
   checker, all at the same time, and the summaries are applied together, so the conversation after them misses the cache only
-  once. `section --agent` can then pick several too. To settle: what happens to the others when one fails or needs a review.
+  once. If one fails or stays disputed, its messages stay as they are, and the user is told.
+- A long job can be a single user message with hundreds of agent messages. So the list has to split long runs, for example
+  about every 20k tokens.
+- Limits: not the latest messages, no sections too small to be worth the cache miss, and the user always sees the result.
 - Cost: everything after a section misses the cache once. In the first long run, a section near the start of the conversation
-  caused 184k tokens to be read again. So one after the other means the latest section first, and the request to the agent
-  should say that a late section is cheaper than an early one.
-- Proposed limits: not the latest messages, no tiny sections, and the user always sees the result.
-- Undo: the agent advised a simple one before this step. The user has put it off so far, so ask.
+  caused 184k tokens to be read again. So one after the other means the latest section first.
+- To settle: the permission that asks for confirmation, `agent-driven-allow-once`, and `reviewSections` with several sections.
 
 # Section compaction
 
@@ -623,3 +624,78 @@ The check prompt:
   3 of 3. On the final version, DeepSeek Flash corrected 12 of 12. Sonnet did not run again on that one.
 - The check took 5 to 64 seconds, in a conversation of about 45,000 to 60,000 tokens, and read nearly all of it from cache.
 - Not run on Opus, an OpenAI provider, a long conversation, or with a real automatic trigger.
+
+# Follow-up: sections during a run, going on afterwards, and undo
+
+Status: plan, in review.
+
+## Purpose
+
+- The user, about `section --agent`: "once the compaction finishes, I want you to continue along … If I have to come and nudge
+  you, that's something we have to fix."
+- A section starts only when the agent's turn has ended, and is applied only while it is idle. On a long job that gives no
+  space back.
+- Undo, before agents compact without being asked. The user: "If the undo is simple, then sure."
+
+## Tried on Pi 1.12.0
+
+- A `turn_end` handler returned `context_edit` entries and a custom entry in the middle of a run (fake model, live). The next
+  request had the summary instead of the messages, and the agent went on.
+- New edits with the original content, after a user message, an assistant message with signed reasoning and a tool call, a tool
+  result, a custom message and an assistant message had been compacted: what the model gets was identical to before.
+
+## Changes (`packages/pi-supercompact`)
+
+### Start and apply during a run (`src/index.ts`, `src/section.ts`)
+
+- `turn_end` runs after the tool results are saved and before the next request. So it does two things:
+  - A `queued` job starts there, instead of at `agent_settled`: the conversation no longer ends in a tool call without
+    its result.
+  - A `waiting` job is applied there: the handler returns the edits and the marker, after the entries already proposed. That
+    goes for sections the user picked, too. The checks stay: no supercompaction, all entries still replaceable.
+- An idle session is still applied to at once through `navigateTree`, as now.
+- `prepareSectionEdits` is split: one function builds the list of edits and the marker, for both ways.
+- Nothing is proposed after an aborted or failed turn. The job then waits for the next `agent_settled`, as now.
+
+### Going on after `section --agent`
+
+- The agent picked, went on or stopped. If it is still running when the summary is applied, nothing more is needed.
+- If the session was idle, a hidden message starts a turn after applying: "The section you picked is compacted. Go on with
+  authorized, unfinished work. If there is none, say so in one line." It leaves the context when that turn has ended.
+- Not after a section the user picked in the list, and not when the summary is dropped, or the user had to review it.
+- The tool result says: "It runs in the background and is applied by itself. Go on with your work meanwhile; do not wait for it."
+
+### Undo (`src/section-undo.ts`, new)
+
+- `/supercompact section --undo` undoes the latest section on the branch that is not undone yet. Again undoes the one before.
+- For each entry in the marker, it writes a new edit with what applied before that section: the edit before it, if there
+  was one (a section can hold an earlier summary), else the original content. Then a marker
+  `pi-supercompact:section-undo` with the ID of the undone one, shown as `[section restored]` with the size.
+- It needs an idle session and no section or supercompaction under way. If a full compaction has replaced the messages since, it
+  says that they are gone. Applied through `navigateTree`, like a section.
+- Later messages stay as they are, unlike with `/tree`.
+- Autocomplete and usage: `section --undo`, "Bring back the last compacted section".
+
+### Tests, README, changelog; release 0.15.0
+
+## Left out
+
+- Holding the run open in `agent_before_settle` until the summary is ready: what the user types would wait meanwhile.
+- A choice in the tool between going on and stopping: the message covers both.
+- Undoing a section by its number, a redo, and an undo tool for agents.
+
+## Checks
+
+- Tests for: start and apply at `turn_end`, with other extensions' entries kept; an aborted turn; a section of the user during a
+  run; going on when idle, not when running, dropped, reviewed or picked by the user; the message gone afterwards; undo of
+  one, two and a nested section, after a full compaction, with nothing to undo, while busy; what the model gets being
+  identical to before.
+- `scripts/live-pi`: the row for a section applied during a run; undo.
+- Real runs on DeepSeek Flash and Claude Bridge: an agent that keeps working after its pick, one that stops and goes on by
+  itself, and undo followed by a question about a detail that the summary left out.
+
+## Unsure
+
+- Whether Claude Bridge copes with a history that changes in the middle of a run. It rebuilds its session when it changes between
+  turns.
+- Whether the marker row shows up right away when it comes from `turn_end`.
