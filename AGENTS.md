@@ -10,6 +10,15 @@ Workspace facts for the `pi-projects` superproject at `/workspace/projects/pi`.
 - `pnpm run format` at the root rewrites `packages/*/src/**/*.ts` and `packages/*/*.md` across every package except `pi-agy-bridge`, a fork whose upstream code must not be reformatted.
 - Package release commits and tags live in each child repository; the superproject tracks each package by submodule commit. When work that changes what a package ships is finished and verified, cut its release as the last step, without asking: version bump, changelog, commit, local tag, submodule pointer. GitHub repository creation, pushes, and npm publication are user-owned: the user runs `scripts/sync-all` on the host, which needs the version tag on the latest commit.
 
+## Which message to use
+
+- **Reply to a command, or a short notice:** `ctx.ui.notify`. Only the user sees it, and it isn't saved.
+- **Lasting row in the chat, for the user only:** `pi.appendEntry` with `pi.registerEntryRenderer`. The model never gets it.
+- **For the agent:** `pi.sendMessage`. The model always gets it. `display` only decides whether the chat shows it too, and `/tree` lists it either way.
+- **Ongoing state:** `ctx.ui.setStatus` (footer) or `ctx.ui.setWidget` (above the input).
+
+Details, such as when a message is delivered and whether it starts a turn: `docs/extensions.md` in the installed Pi package.
+
 ## Testing
 
 - Check what the user sees, or reproduce a bug that needs the real interactive Pi, with `scripts/live-pi` (`-h`); it can also compare old and new code. When Pi's SDK or `--mode rpc` can cover it, write a permanent test instead.
