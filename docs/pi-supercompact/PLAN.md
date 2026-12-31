@@ -1,6 +1,8 @@
 # Next
 
-A checker for full supercompaction, as its own release. It is a one-shot today: the agent writes the summary in
+## 1. A checker for full supercompaction
+
+Its own release. It is a one-shot today: the agent writes the summary in
 the session, and nothing checks it. The user wants the same back and forth as for sections. Direction so far, with its
 own plan and review still to come:
 - The agent still writes the summary in the session. A side conversation then checks it against the full conversation
@@ -10,6 +12,19 @@ own plan and review still to come:
 - A setting chooses between checked and one-shot, as the user suggested. Proposed default: checked.
 - It stays in the foreground, so the user waits longer. To settle: whether automatic supercompaction, which can run close
   to the context limit, also gets the check, and what happens when the two do not agree with nobody there to ask.
+
+## 2. Agents compact sections by themselves
+
+Its own release, after the checker. The user: "agent-driven allow means agent can run its own show. … if it can super compact
+the whole thing. Why can't it super compact part of it?" So `agent-driven-allow` is to cover sections too, without
+`/supercompact section --agent`.
+
+- Today a section starts only when the agent's turn has ended, is applied only while it is idle, and starts no turn. An agent
+  on a long job would get no space back until it stops, and nothing would tell it to go on. To settle: compact during the
+  run, or resume the agent afterwards. An agent that keeps working after its pick has not been tested.
+- The agent needs the numbered list without the command.
+- Proposed limits: not the latest messages, no tiny sections, one at a time, and the user always sees the result.
+- Undo: the agent advised a simple one before this step. The user has put it off so far, so ask.
 
 # Section compaction
 
