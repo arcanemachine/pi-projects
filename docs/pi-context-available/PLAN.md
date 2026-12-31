@@ -1,6 +1,6 @@
 # Context alarm
 
-Status: interface agreed with the user, not built. Still to come: review of this plan by `neon`, build, review, release.
+Status: interface agreed with the user, including the names of the setting and the flag. Still to come: build, review by `neon`, release.
 
 ## Purpose
 
@@ -14,9 +14,11 @@ Automatic supercompaction does not cover this: it goes by percentage, and is off
 - `/context alarm on`: turns it on, with the level last set in the session, else the default.
 - `/context alarm off`: turns it off and keeps the level.
 - With autocomplete.
-- A flag that turns it on for one Pi process, so that sub-agents can have it.
-- Settings under `pi-context-available`: the level (300k by default) and on or off (off by default). The user wants no entry in their
-  own settings. The commands do not write settings; they last for the session, also after `/reload`.
+- Flag `--context-alarm 300`: turns it on at that level for one Pi process, so that sub-agents can have it.
+- Setting `"pi-context-available": { "alarm": { "enabled": true, "atTokens": 300000 } }`. Off by default. Without `atTokens`, 300k; an
+  invalid value gives a warning, and 300k is used. The user wants no entry in their own settings.
+- The command counts before the flag, and the flag before the setting. The commands do not write settings. They last for the session,
+  also after `/reload`, but do not come back with a resumed one.
 
 ## Behavior
 
