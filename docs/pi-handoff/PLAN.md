@@ -6,7 +6,9 @@ Nothing is planned. Keep using it on real, long sessions, and fix only what gets
 
 ## Status
 
-`0.6.5` is released: `Escape` stops the agent and keeps the handoff, and only `/handoff cancel` ends it. Usage is in the package `README.md`.
+`0.7.0` is released: `/handoff agent-driven`, `--force` for `back` and `next`, and a tool description that says what an agent did not know: the user can type `/handoff` at any time, nothing needs preparing, and the switch waits for the agent. Usage is in the package `README.md`, rewritten by our README guide.
+
+Tried on DeepSeek Flash: with the permission, it did small tasks without ever starting a handoff, and ran a whole one when told to.
 
 Nine handoffs in a row of Practorium's leader, looked at afterwards:
 
@@ -27,7 +29,8 @@ user wants trust, with some checking, not more steps.
 - No split views, overlays or confirmation before the switch.
 - The package is self-contained and knows nothing of other extensions. The old session passes on slash commands instead, such as rejoining the bus.
 - The new session gets the same setup and permissions as the old one, unless the user says otherwise.
-- The user decides when to hand off: nothing starts one automatically, and an agent can do it only with `--handoff-allow`.
+- The user decides when to hand off: nothing starts one automatically, and an agent can do it only if the user allows it (`/handoff agent-driven`, `--handoff-allow` or the setting). The permission goes along to the sessions that take over, since the new one waits for the user anyway. An agent cannot pass it on itself.
+- Leaving a session stops its agent, since Pi runs one per window. So `back` and `next` refuse while it works, unless forced.
 - The guidance has to work for weaker models: check prompt changes on DeepSeek Flash with `scripts/live.mjs`.
 
 ## Working on it
