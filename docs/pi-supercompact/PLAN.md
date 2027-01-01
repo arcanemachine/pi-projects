@@ -47,6 +47,17 @@ A fresh `neon` compared the three summaries with the originals. The summaries we
 
 
 
+## Done in 0.22.0: older sections as one line in the chat
+
+- Pi draws the whole session again on `Ctrl+O`, and keeps showing messages that a section replaced. In a session of 32 hours, 92% of
+  the messages were compacted. On a copy of it: `Ctrl+O` from about 0.8-1.0 to 0.1-0.2 seconds, opening from 2.6 to 1.0, memory
+  from about 440 to 230 MB.
+- Sections of the latest compaction stay in full, so that nothing disappears while it is fresh.
+- `hideCompacted` is on by default, by the user's decision. It only changes what is drawn.
+- Pi has no API for this: `src/chat-view.ts` wraps the private `InteractiveMode.prototype.renderSessionEntries`. A test fails if a
+  version of Pi no longer has it.
+- After a session is opened anew, `Up` no longer brings back prompts from hidden sections, as after Pi's own compaction.
+
 ## Done in 0.21.0: clear commands, and two fixes
 
 - `src/commands.ts` is the one table for the completion, the usage text and the menu without arguments. The user approved its texts.
