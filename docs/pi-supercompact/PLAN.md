@@ -49,7 +49,11 @@ A fresh `neon` compared the three summaries with the originals. The summaries we
 ## Full supercompaction the way sections work (being tested, not built)
 
 The user's idea: why use Pi's compaction, with its arbitrary 20k tokens kept, if a section over everything could do a better job?
-Decided by the user: if the test is all green, switch over, with a way to go back to the old style. Details are left to the agent.
+Decided by the user: if the test is all green, switch over. The new style is the default. Not a setting only to go back to the old
+style: either several styles that can be configured, or the old one is removed if it does not earn its keep, which the user leaves to
+the agent. Document the switch. If the new style works better, remove the old one.
+The agent's choice: no style setting. `pi-supercompact` 0.19.0 is the last version with only the old style, and the way back. The
+changelog and README of the version that switches say so. What the test shows the old style is still needed for stays.
 
 For it: runs in the background, can be undone, the same checks, one mechanism instead of two, and the agent picks the cut where the
 current topic starts instead of after a number of tokens.
