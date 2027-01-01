@@ -1,15 +1,27 @@
-# Next
+# Now
 
-Groundwork that lets an agent, or a sub-agent, look after its own context. The user wants small tools that work alone and combine
-through flags: no extension knows about another, everything is off by default, and there are no rules for agents about when to use
-them. In this order:
+Nothing is under way or planned. The rest of this file is the design of each released part, the newest first within "Section
+compaction"; `packages/pi-supercompact/README.md` says how it all works today.
 
-1. `pi-subagent`: show the context size ("150k tokens of context") when a sub-agent finishes and in its progress reports. Pass extra
-   Pi flags, set per agent type. Sub-agents already load the user's extensions, with `context_available_show` and both
-   `supercompact` tools, but have no permission to compact.
-2. `pi-supercompact`: done in 0.17.0. `--supercompact-agent-allow` gives the agent that permission for one Pi process, and a hidden
-   line tells the agent whether it may compact: at the start if it may, after each change, and again after a full compaction.
-3. `pi-context-available`: the alarm, see `docs/pi-context-available/PLAN.md`, plus a flag that turns it on.
+What to keep in mind for any change:
+
+- **The history may change only once per compaction.** Hiding or changing a message later makes the model read everything after it
+  again. So messages for the agent stay in its context, and a used list or request is replaced in the step that applies the summary.
+- A side conversation must continue exactly from the last request sent (`src/last-request.ts`), or it misses the prompt cache. Check
+  with `scripts/check-cache`, also in a session that was reloaded and compacted.
+- Nothing may need a certain provider. Claude Bridge is the unusual one, `opencode-go` DeepSeek Flash the other one to test.
+- No extension knows about another, and no rules for agents about when to compact. A new feature is off by default, unless the user
+  decides otherwise.
+
+Known, and left as it is:
+
+- If the agent ends its turn without picking, "The agent is preparing..." stays until the user writes or aborts: it may be waiting for
+  an answer.
+- `force` as the first action in a cold session sends the history for each of its three calls.
+- On Pi's own Anthropic provider, a side call replaces the session's thread state, so the next turn sends all messages again. The cache
+  should still hit.
+
+Not tried on a real model: `run` on Opus, the automatic trigger, and sections on OpenAI models.
 
 # The agent's own plan for the next compaction
 
@@ -63,7 +75,7 @@ A fresh `neon` compared the three summaries with the originals. The summaries we
 - `src/commands.ts` is the one table for the completion, the usage text and the menu without arguments. The user approved its texts.
   After a command is accepted with `Tab`, Pi opens its options only on their first letter or `-`, not on a space; an extension
   cannot change that.
-- Plain `status` works with the footer hidden: the user wants to get rid of the footer status.
+- Plain `status` works with the footer hidden, which the user prefers.
 - The permission line is returned from `before_agent_start`, which Pi only calls once the run is certain. Pi then puts it right after
   the user's message; before it is not possible at that point. DeepSeek reacts the same to both orders: after a bare "ok", it tries
   to compact either way, and wording it as a note does not change that.
@@ -82,15 +94,14 @@ For it: runs in the background, can be undone, the same checks, one mechanism in
 current topic starts instead of after a number of tokens.
 Against it: Pi's compaction is still needed when the context is nearly full, and sections cannot replace a summary made by Pi.
 
-Test, with files in `/tmp/supercompact-quiz/`:
+The test:
 
-1. A `fork` sub-agent with the whole conversation (sub-agent 29) wrote 24 questions to `questions.md` and the answers to
-   `answers.md`. The agent must not read the answers.
-2. The agent compacts its session with one section over everything, then answers from memory, without tools, in
-   `my-answers-section.md`.
+1. A `fork` sub-agent with the whole conversation (sub-agent 29) wrote 24 questions and the answers, which the agent
+   must not read.
+2. The agent compacts its session with one section over everything, then answers from memory, without tools.
 3. The fork grades the answers, and checks the summary for what is wrong, missing or made up. A fresh `blind` sub-agent compares
    the summary with the originals in the session file, including the later messages.
-4. The same quiz after a full supercompaction, in a copy of the session from before (`session-before.jsonl`), on Opus.
+4. The same quiz after a full supercompaction, in a copy of the session from before, on Opus.
 5. Compare scores, cost (`scripts/check-cache`) and size. Report to the user, then build or not.
 
 Result: a tie on quality. 24 questions: section 18 right and 6 partly, full 19 right and 5 partly, none wrong, all trick questions

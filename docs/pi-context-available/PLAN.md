@@ -1,6 +1,6 @@
 # Context alarm
 
-Status: released locally as `pi-context-available` 0.2.0, reviewed by `neon`. Tried in a real Pi with a fake model only.
+Status: released as `pi-context-available` 0.2.0. Nothing is planned.
 
 - The alarm message is added at `turn_end`, so it needs no queue and starts no turn.
 - Whether the agent was told is read from the conversation, so it follows `/tree`, a resume and a compaction.
@@ -37,5 +37,3 @@ Automatic supercompaction does not cover this: it goes by percentage, and is off
 - A similar alarm for the workers of another project is in `/workspace/projects/support/projects/practorium/context-alarm.ts`
   (flags, only for workers, tells a leader). It stays as it is.
 - The message is a new one at the end of the conversation, so it costs no prompt cache. It must stay in the context as sent.
-- The README says that there is no user command because Pi shows the usage: to be changed.
-- Tests, and a run with `scripts/live-pi`.

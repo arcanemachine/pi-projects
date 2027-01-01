@@ -2,18 +2,21 @@
 
 ## Next
 
-Keep using it on real, long sessions, and fix only what gets in the way. The first real handoff (`practorium-leader`, 2026-12-28) worked: one request, one reply, finish, and the bus name carried over. The old session corrected the new one on two points.
-
-Still to check, on real handoffs with `0.4.0`:
-
-- whether anything important was missed, which only shows up later
-- whether "Not confirmed" comes up, and is right when it does
-
-Seen once, harmless: the inter-agent "Connected to inter-agent message bus" line reached the new session a second time, as a user message during onboarding.
+Nothing is planned. Keep using it on real, long sessions, and fix only what gets in the way.
 
 ## Status
 
-`0.4.0` is released: the old session is questioned through a copy, the read-back gets a verdict, prompts and steps show as single lines, `/handoff back` and `/handoff next` go between the sessions, and `/handoff` completes its arguments. Usage is in the package `README.md`.
+`0.6.4` is released. Usage is in the package `README.md`.
+
+Nine handoffs in a row of Practorium's leader, looked at afterwards:
+
+- From `ready` to the report took 1 to 3 minutes, and the new session then had 45k to 85k tokens of context.
+- No lost decision of the user was found. What did go wrong were outdated notes, a wrong port, and preferences that the user had to repeat.
+  A new leader also argued against what the one before had learned, which `0.6.4` addresses.
+- The old session corrected the new one's reply nearly every time, so that step earns its place. "Not confirmed" never came up.
+
+No handoff with `0.6.4` was among them. Having the new session read or quote the user's own messages was considered and dropped: the
+user wants trust, with some checking, not more steps.
 
 ## Decisions in force
 
@@ -24,12 +27,8 @@ Seen once, harmless: the inter-agent "Connected to inter-agent message bus" line
 - No split views, overlays or confirmation before the switch.
 - The package is self-contained and knows nothing of other extensions. The old session passes on slash commands instead, such as rejoining the bus.
 - The new session gets the same setup and permissions as the old one, unless the user says otherwise.
-- An agent can start a handoff itself only with `--handoff-allow`.
+- The user decides when to hand off: nothing starts one automatically, and an agent can do it only with `--handoff-allow`.
 - The guidance has to work for weaker models: check prompt changes on DeepSeek Flash with `scripts/live.mjs`.
-
-## Ideas, not planned
-
-- Start a handoff automatically at a context threshold.
 
 ## Working on it
 
