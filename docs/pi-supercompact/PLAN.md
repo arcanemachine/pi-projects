@@ -58,12 +58,6 @@ A fresh `neon` compared the three summaries with the originals. The summaries we
   to compact either way, and wording it as a note does not change that.
 - The agent declines with empty `sections`.
 
-## Next: a paste extension (its own small package, agreed with the user, not built)
-
-Pi folds pasted text of more than 10 lines or 1,000 characters into `[paste #1 1200 chars]`, without a setting (`handlePaste` in the
-`Editor` of `pi-tui`). Two modes: never fold, and unfold when the same text is pasted a second time, like Claude Code. Off by default
-in the package, never fold for the user. Not tried yet in Pi's editor; the user's other extensions may also replace the editor.
-
 ## Full supercompaction the way sections work (done in 0.20.0)
 
 The user's idea: why use Pi's compaction, with its arbitrary 20k tokens kept, if a section over everything could do a better job?
