@@ -9,6 +9,7 @@ Workspace facts for the `pi-projects` superproject at `/workspace/projects/pi`.
 - Superproject planning and coordination documents live in `docs/<project-name>/`; child package repositories contain implementation and package documentation only.
 - `pnpm run format` at the root rewrites `packages/*/src/**/*.ts` and `packages/*/*.md` across every package except `pi-agy-bridge`, a fork whose upstream code must not be reformatted.
 - Package release commits and tags live in each child repository; the superproject tracks each package by submodule commit. When work that changes what a package ships is finished and verified, cut its release as the last step, without asking: version bump, changelog, commit, local tag, submodule pointer. GitHub repository creation, pushes, and npm publication are user-owned: the user runs `scripts/sync-all` on the host, which needs the version tag on the latest commit.
+- After a publish, npm can show the old version for minutes, even with 404s for the new one. You can check, but don't wait for it or treat it as a problem.
 
 ## Which message to use
 
