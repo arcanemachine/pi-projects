@@ -46,7 +46,7 @@ A fresh `neon` compared the three summaries with the originals. The summaries we
 # Section compaction
 
 
-## Full supercompaction the way sections work (being tested, not built)
+## Full supercompaction the way sections work (done in 0.20.0)
 
 The user's idea: why use Pi's compaction, with its arbitrary 20k tokens kept, if a section over everything could do a better job?
 Decided by the user: if the test is all green, switch over. The new style is the default. Not a setting only to go back to the old
@@ -69,6 +69,29 @@ Test, with files in `/tmp/supercompact-quiz/`:
    the summary with the originals in the session file, including the later messages.
 4. The same quiz after a full supercompaction, in a copy of the session from before (`session-before.jsonl`), on Opus.
 5. Compare scores, cost (`scripts/check-cache`) and size. Report to the user, then build or not.
+
+Result: a tie on quality. 24 questions: section 18 right and 6 partly, full 19 right and 5 partly, none wrong, all trick questions
+right in both. Neither the fork nor the fresh reviewer found a serious fault in the section's summary. One run each, so no proof of a
+difference. Cost: in the copy, which started with a cold cache, the decision, the summary and the check each sent ~117k tokens again,
+because they shared no earlier request. With the section, the agent's own turn comes first, and the side calls read from it.
+
+Real runs on Haiku through Claude Bridge, from a cold cache: the history was sent once, and every side call read it, also with a
+message from the user in between. That needed a fix: in the first run of a session, the bridge has not saved its state yet, so the
+summary now waits until the agent has finished.
+
+Known and left: if the agent ends its turn without picking, "The agent is preparing..." stays until the user writes or aborts, since
+it may be waiting for an answer. `force` as the first action in a cold session sends the history for each of its three calls.
+
+Built for 0.20.0:
+
+- `/supercompact run` and the automatic preparation send one request with the list, the preparation and the rules. The agent prepares,
+  then calls `supercompact_section` with one section from the start to where the current topic begins. `--continue` and `--stop` stay.
+- The writer and the checker do not agree: the latest version is used, with a warning, since it can be undone.
+- Removed: the tool `supercompact` and its confirmation dialog. With `agentRequestsRequireConfirmation`, the agent may not compact by
+  itself.
+- `/supercompact force`, also the automatic one at 90%, still uses Pi's compaction: it is for a context that is nearly full, and
+  replaces earlier summaries by Pi, which a section cannot.
+- Escape while the agent prepares or picks cancels.
 
 Checked before: Escape in a real Pi with a fake model. During preparation, decision and summary it ends a full supercompaction
 cleanly. During the check, and while a section is summarized, it cancels nothing; `/supercompact abort` does.
