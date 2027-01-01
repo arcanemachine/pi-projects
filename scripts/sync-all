@@ -117,6 +117,18 @@ push() {
   git -C "packages/$1" push origin "${refs[@]}"
 }
 
+publish() {
+  local logs
+  logs="$(mktemp -d)"
+  # Already tested and built, so only the upload is left.
+  if ! (cd "packages/$1" && npm publish --access public --ignore-scripts --logs-dir "$logs"); then
+    # npm reviews each new version for some minutes. Until then, it looks unpublished.
+    grep -rqs "Cannot publish over previously staged version" "$logs" || return 1
+    echo "    That error is fine: $1 was uploaded before, and npm is still reviewing it."
+  fi
+  rm -rf "$logs"
+}
+
 echo "==> Checking ${#packages[@]} package(s)"
 parallel 8 check "${packages[@]}"
 (check_repo .) || die "fix the main repo first"
@@ -160,9 +172,7 @@ if [ ${#to_publish[@]} -gt 0 ]; then
   [ ${#to_publish[@]} -eq 1 ] ||
     echo "    On npm's page, tick the box that skips the key for the next 5 minutes. It covers the rest."
   for package in "${to_publish[@]}"; do
-    # Already tested and built above, so only the upload is left.
-    (cd "packages/$package" && npm publish --access public --ignore-scripts) ||
-      die "$package was not published; run this again to continue"
+    publish "$package" || die "$package was not published; run this again to continue"
   done
 fi
 
