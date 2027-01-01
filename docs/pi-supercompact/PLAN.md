@@ -25,7 +25,7 @@ Not tried on a real model: `run` on Opus, the automatic trigger, and sections on
 
 # The agent's own plan for the next compaction
 
-Status: released locally as `pi-supercompact` 0.19.0, reviewed by `neon`.
+Status: released in `pi-supercompact` 0.19.0.
 
 After a compaction, an agent knew only from the summary whether and when to compact again. The user does not want this in
 `AGENTS.md`: it belongs to one session. The context alarm stays separate: it goes by size, this is the agent's own plan.
@@ -58,6 +58,12 @@ A fresh `neon` compared the three summaries with the originals. The summaries we
 # Section compaction
 
 
+
+## Done in 0.23.0: the agent can cancel its own compaction
+
+- Empty `sections` cancel one that the agent started by itself (`agentPick.isOwn`), until it is applied. One that came from a command,
+  also `run` and `section --agent`, stays the user's to stop.
+- Left as it is: the plan for the next compaction from a canceled call is still given back, since it is usually still true.
 
 ## Done in 0.22.0: older sections as one line in the chat
 
