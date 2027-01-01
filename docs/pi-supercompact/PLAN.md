@@ -46,6 +46,61 @@ A fresh `neon` compared the three summaries with the originals. The summaries we
 # Section compaction
 
 
+
+## Next: a clear command menu, two fixes, and a paste extension (agreed with the user, not built)
+
+Order: compact, the user runs `/reload`, then build. `pi-supercompact` 0.20.0 is published.
+
+### 1. Command menu
+
+The first level shows only these commands, in alphabetical order. The options of a command appear after a space. The old names
+(`agent-driven-allow`, `agent-driven-allow-once`, `agent-driven-deny`, `auto-enable`, `auto-disable`, `section --undo`) go away, without
+aliases. `-c` and `-s` still work, but are not listed. The setting `automatic` keeps its name. Exact texts, approved by the user:
+
+```text
+abort            Cancel a compaction being prepared or running
+agent-driven     Control whether the agent may compact on its own
+  allow            Allow the agent to compact during this session
+  allow-once       Allow the agent to compact one time
+  deny             Do not allow the agent to compact during this session
+auto-when-full   Compact automatically when the context is nearly full
+  off              Turn off during this session, overriding settings
+  on               Turn on during this session, overriding settings
+force            Summarize the full conversation now; no wrap-up or undo
+  --continue       Let the agent continue its work after compacting
+  --stop           Have the agent wait for you after compacting
+run              Wrap up and summarize earlier topics in the background
+  --continue       Let the agent continue its work after compacting
+  --stop           Have the agent wait for you after compacting
+section          Pick specific messages to replace with a summary
+  --agent          Let the agent pick which messages to summarize
+status           Show compaction settings and activity
+  hide             Hide supercompact status in Pi's footer
+  show             Show supercompact status in Pi's footer
+undo             Restore messages replaced by the latest run or section
+```
+
+Plain `status` no longer toggles the footer. It prints, only for the user, whether the agent may compact and where that comes from
+(this session, one time, flag, settings), whether `auto-when-full` is on, and what is running. It works with the footer hidden: the
+user wants to get rid of the footer status.
+
+### 2. The hidden permission line stays behind as the last entry in `/tree`
+
+Happens when another extension handles the user's message, or no model or login is available: the line is written on `input`, before
+Pi checks that. Idea: write it in `before_agent_start`, which Pi only calls after those checks. To test: it must still land before the
+user's message, and Pi may hold back messages sent at that point until the end of the turn.
+
+### 3. "The agent is preparing..." stays when the agent decides not to compact
+
+Right when the agent asked the user something. But when nothing is worth compacting, the agent is told not to call the tool, so the
+line stays. Give it a way to decline through the tool, such as an empty `sections`.
+
+### 4. Paste (its own small package)
+
+Pi folds pasted text of more than 10 lines or 1,000 characters into `[paste #1 1200 chars]`, without a setting (`handlePaste` in the
+`Editor` of `pi-tui`). Two modes: never fold, and unfold when the same text is pasted a second time, like Claude Code. Off by default
+in the package, never fold for the user. Not tried yet in Pi's editor; the user's other extensions may also replace the editor.
+
 ## Full supercompaction the way sections work (done in 0.20.0)
 
 The user's idea: why use Pi's compaction, with its arbitrary 20k tokens kept, if a section over everything could do a better job?
