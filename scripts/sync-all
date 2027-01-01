@@ -43,7 +43,8 @@ packages=("${packages[@]#packages/}")
 packages=("${packages[@]%/}")
 
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+# The steps may still be writing there.
+trap 'wait; rm -rf "$work"' EXIT
 
 die() { echo "Stopped: $*" >&2; exit 1; }
 field() { node -p 'const v = require(process.argv[1])[process.argv[2]]; v === undefined ? "" : v' "$PWD/$1/package.json" "$2"; }
@@ -55,6 +56,7 @@ parallel() { # limit, function, packages...
   for package in "$@"; do
     while [ "$(jobs -rp | wc -l)" -ge "$limit" ]; do wait -n || true; done
     (
+      trap - INT # Bash makes background jobs ignore Ctrl+C
       "$step" "$package" >"$work/$package.$step.log" 2>&1
       touch "$work/$package.$step.ok"
     ) &
