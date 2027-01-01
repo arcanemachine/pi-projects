@@ -6,9 +6,9 @@ Nothing is planned. Keep using it on real, long sessions, and fix only what gets
 
 ## Status
 
-`0.7.0` is released: `/handoff agent-driven`, `--force` for `back` and `next`, and a tool description that says what an agent did not know: the user can type `/handoff` at any time, nothing needs preparing, and the switch waits for the agent. Usage is in the package `README.md`, rewritten by our README guide.
+`0.7.0` is released: `/handoff agent-driven`, `--force` for `back` and `next`, and a tool description that tells an agent that the user can type `/handoff` at any time, that nothing needs preparing, and that the switch waits for it. Usage is in the package `README.md`.
 
-Tried on DeepSeek Flash: with the permission, it did small tasks without ever starting a handoff, and ran a whole one when told to.
+Tried on DeepSeek Flash: with the permission, it did small tasks without ever starting a handoff, and ran a whole one when told to. Not tried: one that Opus starts itself, or one in a really long session.
 
 Nine handoffs in a row of Practorium's leader, looked at afterwards:
 
