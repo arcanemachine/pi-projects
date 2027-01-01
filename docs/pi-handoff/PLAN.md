@@ -6,7 +6,7 @@ Nothing is planned. Keep using it on real, long sessions, and fix only what gets
 
 ## Status
 
-`0.6.4` is released. Usage is in the package `README.md`.
+`0.6.5` is released: `Escape` stops the agent and keeps the handoff, and only `/handoff cancel` ends it. Usage is in the package `README.md`.
 
 Nine handoffs in a row of Practorium's leader, looked at afterwards:
 
