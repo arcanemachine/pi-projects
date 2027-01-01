@@ -59,6 +59,14 @@ A fresh `neon` compared the three summaries with the originals. The summaries we
 
 
 
+## Done in 0.24.0: the latest section as one line too
+
+- The user found the old way misleading: the marker stood where the summary was applied, below messages that were not compacted. Now
+  every section is one line in its place at once, and a notice at the end says that the compaction is complete.
+- Pi's fullscreen mode keeps the row, not the text, so a shorter chat would move what the user reads. While they are scrolled up
+  (`ui.isFollowingOutput`), newly compacted sections stay in full until the next step after they are back at the bottom.
+- The chat is only drawn anew when a section waits for it: after its own full compaction, Pi draws only a part, with a notice.
+
 ## Done in 0.23.0: the agent can cancel its own compaction
 
 - Empty `sections` cancel one that the agent started by itself (`agentPick.isOwn`), until it is applied. One that came from a command,
@@ -70,7 +78,7 @@ A fresh `neon` compared the three summaries with the originals. The summaries we
 - Pi draws the whole session again on `Ctrl+O`, and keeps showing messages that a section replaced. In a session of 32 hours, 92% of
   the messages were compacted. On a copy of it: `Ctrl+O` from about 0.8-1.0 to 0.1-0.2 seconds, opening from 2.6 to 1.0, memory
   from about 440 to 230 MB.
-- Sections of the latest compaction stay in full, so that nothing disappears while it is fresh.
+- Sections of the latest compaction stayed in full (until 0.24.0).
 - `hideCompacted` is on by default, by the user's decision. It only changes what is drawn.
 - Pi has no API for this: `src/chat-view.ts` wraps the private `InteractiveMode.prototype.renderSessionEntries`. A test fails if a
   version of Pi no longer has it.
