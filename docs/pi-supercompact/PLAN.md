@@ -45,6 +45,30 @@ A fresh `neon` compared the three summaries with the originals. The summaries we
 
 # Section compaction
 
+
+## Full supercompaction the way sections work (being tested, not built)
+
+The user's idea: why use Pi's compaction, with its arbitrary 20k tokens kept, if a section over everything could do a better job?
+Decided by the user: if the test is all green, switch over, with a way to go back to the old style. Details are left to the agent.
+
+For it: runs in the background, can be undone, the same checks, one mechanism instead of two, and the agent picks the cut where the
+current topic starts instead of after a number of tokens.
+Against it: Pi's compaction is still needed when the context is nearly full, and sections cannot replace a summary made by Pi.
+
+Test, with files in `/tmp/supercompact-quiz/`:
+
+1. A `fork` sub-agent with the whole conversation (sub-agent 29) wrote 24 questions to `questions.md` and the answers to
+   `answers.md`. The agent must not read the answers.
+2. The agent compacts its session with one section over everything, then answers from memory, without tools, in
+   `my-answers-section.md`.
+3. The fork grades the answers, and checks the summary for what is wrong, missing or made up. A fresh `blind` sub-agent compares
+   the summary with the originals in the session file, including the later messages.
+4. The same quiz after a full supercompaction, in a copy of the session from before (`session-before.jsonl`), on Opus.
+5. Compare scores, cost (`scripts/check-cache`) and size. Report to the user, then build or not.
+
+Checked before: Escape in a real Pi with a fake model. During preparation, decision and summary it ends a full supercompaction
+cleanly. During the check, and while a section is summarized, it cancels nothing; `/supercompact abort` does.
+
 ## Purpose
 
 Let the user compact part of a conversation instead of all of it: from a message to now, from the start to a message, or
