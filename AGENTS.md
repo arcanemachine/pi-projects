@@ -13,6 +13,18 @@ Workspace facts for the `pi-projects` superproject at `/workspace/projects/pi`.
 - When something is ready to sync, give the user the command with only the packages that changed, such as `scripts/sync-all pi-retry pi-stash`. Without names it checks every package, which takes much longer.
 - After a publish, npm can show the old version for minutes, even with 404s for the new one. You can check, but don't wait for it or treat it as a problem.
 
+## Changing an extension
+
+For a new feature, or a change that the user will notice:
+
+1. **Idea:** look at the code, then propose the interface to the user: commands, settings, and the exact texts. Build once they agree.
+2. **Plan:** have a `reviewer` sub-agent check a short plan: purpose, changes, what is left out, how it will be tested, what is unsure.
+3. **Build:** write it with tests, and try it in a real Pi.
+4. **Review:** the same reviewer checks the result, then the fixes for what it found. Check each point yourself: fix it, or decline it with the reason. If you still disagree after three rounds, ask the user.
+5. **Finish:** cut the release, then show the user what changed and how to try it.
+
+Use a new reviewer for each piece of work. Go back to the user in between only if a review would change what they agreed to. A small fix needs only steps 3 to 5.
+
 ## Which message to use
 
 - **Reply to a command, or a short notice:** `ctx.ui.notify`. Only the user sees it, and it isn't saved.
