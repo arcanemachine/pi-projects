@@ -6,8 +6,8 @@ Workspace facts for the `pi-projects` superproject at `/workspace/projects/pi`.
 - Root `package.json` lists all package entrypoints in `pi.extensions` for single-install loading; packages remain independently installable. Workspace tooling and the lockfile live at the root and use pnpm.
 - Package-local dependencies are declared in each child package manifest; `pnpm --filter <package-name> ...` from the root updates that manifest and the root lockfile together.
 - The package template is at `_git/pi-package-template/`.
-- READMEs follow `docs/readme-guide.md`, and `packages/pi-subagent/README.md` is the example.
-- Superproject planning and coordination documents live in `docs/<project-name>/`; child package repositories contain implementation and package documentation only.
+- READMEs follow `docs/readme-guide.md`, and `docs/readme-rewrite.md` says how to rewrite them.
+- Superproject planning and coordination documents live in `plans/<project-name>/`, and those about the whole project in `plans/_meta/`; child package repositories contain implementation and package documentation only.
 - `pnpm run format` at the root rewrites `packages/*/src/**/*.ts` and `packages/*/*.md` across every package except `pi-agy-bridge`, a fork whose upstream code must not be reformatted.
 - Package release commits and tags live in each child repository; the superproject tracks each package by submodule commit. When work that changes what a package ships is finished and verified, cut its release as the last step, without asking: version bump, changelog, commit, local tag, submodule pointer. GitHub repository creation, pushes, and npm publication are user-owned: the user runs `scripts/sync-all` on the host, which needs the version tag on the latest commit.
 - When something is ready to sync, give the user the command with only the packages that changed, such as `scripts/sync-all pi-retry pi-stash`. Without names it checks every package, which takes much longer.
