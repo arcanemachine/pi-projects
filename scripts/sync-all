@@ -122,9 +122,9 @@ publish() {
   logs="$(mktemp -d)"
   # Already tested and built, so only the upload is left.
   if ! (cd "packages/$1" && npm publish --access public --ignore-scripts --logs-dir "$logs"); then
-    # npm reviews each new version for some minutes. Until then, it looks unpublished.
-    grep -rqs "Cannot publish over previously staged version" "$logs" || return 1
-    echo "    That error is fine: $1 was uploaded before, and npm is still reviewing it."
+    # A new version can look unpublished for some minutes, while npm reviews it or its cache is old.
+    grep -Eiqrs "cannot publish over (the )?previously (staged|published) version" "$logs" || return 1
+    echo "    That error is fine: $1 was uploaded before, and npm just doesn't show it yet."
   fi
   rm -rf "$logs"
 }
