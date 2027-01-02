@@ -5,8 +5,8 @@ For the agent that runs the work, for one README or many. `readme-guide.md` says
 1. **Editor:** an `editor` agent writes the README, and a reference if it needs one.
 2. **Newcomer:** a `blind` agent reads only the README. It finds what is *missing*, which nobody who knows the code does.
 3. **Fixes:** the same editor gets the newcomer's reply, looks up the facts in the code, and fixes what it agrees with.
-4. **You:** make it plain again. An editor gets terse and technical with each pass: leave out what few readers need, and say the rest the
-   way you would tell a friend.
+4. **Editor again:** make it plain. An editor gets terse and technical with each pass, so this is a pass of its own: leave out what few
+   readers need, and say the rest the way you would tell a friend. Change only facts yourself, not the wording.
 5. **Fact check:** another agent, not the editor, compares every claim in the README and the reference with the code. Always after
    step 4, since a plainer sentence easily says something wrong.
 6. **Finish:** apply the corrections, move facts about development that are still needed to `AGENTS.md`, and commit.
