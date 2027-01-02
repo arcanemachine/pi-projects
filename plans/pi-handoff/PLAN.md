@@ -4,11 +4,20 @@
 
 Nothing is planned. Keep using it on real, long sessions, and fix only what gets in the way.
 
+To check at the first real handoffs with `0.7.1`: what the new session reads after the handoff's answer, and what it missed. Practorium's next leader sends one note about it.
+
 ## Status
 
-`0.7.0` is released: `/handoff agent-driven`, `--force` for `back` and `next`, and a tool description that tells an agent that the user can type `/handoff` at any time, that nothing needs preparing, and that the switch waits for it. Usage is in the package `README.md`.
+`0.7.1` is released: a leaner start for the new session. Usage is in the package `README.md`.
 
-Tried on DeepSeek Flash: with the permission, it did small tasks without ever starting a handoff, and ran a whole one when told to. Not tried: one that Opus starts itself, or one in a really long session.
+Why: in 13 real handoffs (Opus, most or all Practorium's leader), the new session had about 60k tokens of context at its first report: 16k at the start, 10k from
+onboarding, and 13k (4.5k to 25k) from reading after the handoff's answer, such as code of the next job, databases and whole test runs. Our text asked for it: "read until you can
+state the current state", "verify what you can". The light checks (git, what is running) did find true mismatches, so they stayed.
+
+On DeepSeek Flash, with traps: three runs of the final text read 3k, 3k and 9k tokens, and all caught the undone commits, kept the user's limits and named the untested claim. The
+old text did as well on quality, and read 2k to 24k. Too few runs to claim a saving.
+
+Before that, `0.7.0` brought `/handoff agent-driven` and `--force`. Tried on DeepSeek Flash: with the permission, it did small tasks without ever starting a handoff, and ran a whole one when told to. Not tried: one that Opus starts itself, or one in a really long session.
 
 Nine handoffs in a row of Practorium's leader, looked at afterwards:
 
@@ -31,6 +40,9 @@ user wants trust, with some checking, not more steps.
 - The new session gets the same setup and permissions as the old one, unless the user says otherwise.
 - The user decides when to hand off: nothing starts one automatically, and an agent can do it only if the user allows it (`/handoff agent-driven`, `--handoff-allow` or the setting). The permission goes along to the sessions that take over, since the new one waits for the user anyway. An agent cannot pass it on itself.
 - Leaving a session stops its agent, since Pi runs one per window. So `back` and `next` refuse while it works, unless forced.
+- The new session checks git and what is running before its report, and any other claim when it acts on it. No script for it, and no request that projects have one: light checks by hand (user).
+- The user's reminder "Did you follow the onboarding process correctly? If not, do any steps you missed." ends the answer to "finish". It has to stand alone there, since agents skip it among other steps (user).
+- Left out: "say which decisions you checked, and against what", since no handoff showed harm from it.
 - The guidance has to work for weaker models: check prompt changes on DeepSeek Flash with `scripts/live.mjs`.
 
 ## Working on it
